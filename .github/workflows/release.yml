@@ -45,7 +45,7 @@ jobs:
         working-directory: app
         run: npm test
 
-      - name: Compiler le .dmg (universel : Apple Silicon + Intel)
+      - name: "Compiler le .dmg (universel, Apple Silicon et Intel)"
         working-directory: app
         run: npm run dist
 
