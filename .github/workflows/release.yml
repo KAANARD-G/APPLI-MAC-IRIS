@@ -69,11 +69,20 @@ jobs:
           path: app/dist/Iris-macOS.dmg
           if-no-files-found: error
 
+      # Deux façons de lancer une version, toutes deux gérées :
+      #  - `git push origin v1.0.0` : la Release n'existe pas encore, on la crée ;
+      #  - Releases › « Draft a new release » sur github.com : la Release existe déjà
+      #    (créée avec son tag), on y ajoute simplement le .dmg.
       - name: Publier la Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" app/dist/Iris-macOS.dmg \
-            --title "Iris ${GITHUB_REF_NAME#v}" \
-            --generate-notes
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "La Release $GITHUB_REF_NAME existe déjà : ajout du .dmg."
+            gh release upload "$GITHUB_REF_NAME" app/dist/Iris-macOS.dmg --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" app/dist/Iris-macOS.dmg \
+              --title "Iris ${GITHUB_REF_NAME#v}" \
+              --generate-notes
+          fi
