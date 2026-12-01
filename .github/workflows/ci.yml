@@ -1,0 +1,27 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Les copies de shared/ (app + site) doivent être à jour
+      - name: Vérifier la synchronisation de shared/
+        run: node scripts/sync-shared.mjs --check
+
+      - name: Tests de l'app
+        working-directory: app
+        run: node --test

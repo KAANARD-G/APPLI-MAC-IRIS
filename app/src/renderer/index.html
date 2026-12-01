@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://i.scdn.co; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iris</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/backdrop.css">
+  <link rel="stylesheet" href="shared/lyrics-view.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body data-view="stage" data-stage="idle">
+  <div class="app">
+    <div class="bd" aria-hidden="true">
+      <i class="bd-blob b1"></i><i class="bd-blob b2"></i><i class="bd-blob b3"></i><i class="bd-blob b4"></i><i class="bd-blob b5"></i>
+    </div>
+
+    <header class="topbar">
+      <div class="now" id="now" hidden>
+        <img class="cover" id="cover" alt="" hidden>
+        <div class="meta">
+          <div class="title" id="title"></div>
+          <div class="sub"><span id="artist"></span><span class="chip" id="chip" hidden></span></div>
+        </div>
+      </div>
+
+      <div class="tools" id="tools">
+        <div class="seg" role="group" aria-label="Décalage des paroles">
+          <button class="icon" id="offset-minus" type="button" title="Paroles plus tard ( [ )" aria-label="Paroles plus tard">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>
+          </button>
+          <output class="offset" id="offset" title="Décalage des paroles">0,0 s</output>
+          <button class="icon" id="offset-plus" type="button" title="Paroles plus tôt ( ] )" aria-label="Paroles plus tôt">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
+          </button>
+        </div>
+        <button class="icon pill" id="pin" type="button" title="Toujours au premier plan" aria-pressed="false" aria-label="Toujours au premier plan">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Zm3 11v7"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="main">
+      <div id="lyrics" role="region" aria-label="Paroles"></div>
+
+      <section class="stage" id="stage" aria-live="polite">
+        <div class="ring" aria-hidden="true"><i></i></div>
+        <h1 id="stage-title"></h1>
+        <p id="stage-text"></p>
+        <button class="btn" id="stage-action" type="button" hidden></button>
+      </section>
+    </main>
+
+    <div class="progress" aria-hidden="true"><i id="progress"></i></div>
+  </div>
+
+  <script src="shared/lrc.js"></script>
+  <script src="shared/lyrics-view.js"></script>
+  <script src="shared/demo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+/*
+ * Iris — composant d'affichage des paroles.
+ * Les tailles s'adaptent au conteneur (container query units : cqmin / cqw / cqh),
+ * donc le même rendu sert pour la fenêtre de l'app et pour l'aperçu du site.
+ */
+.lv {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  font-family: var(--font-display);
+  color: var(--text);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 11%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 11%, #000 76%, transparent 100%);
+}
+
+.lv-track {
+  position: relative;
+  padding: 0 clamp(22px, 8cqw, 110px) 60cqh;
+  will-change: transform;
+  transition: transform 0.95s var(--ease-out);
+}
+
+.lv-line {
+  --d: 3;
+  margin: 0 0 0.62em;
+  font-size: clamp(22px, 6.3cqmin, 72px);
+  font-weight: 720;
+  line-height: 1.14;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+  transform-origin: 0 58%;
+  transform: scale(0.84);
+  opacity: 0.4;
+  filter: blur(calc(var(--d) * 0.8px)) drop-shadow(0 0 0 transparent);
+  transition:
+    opacity 0.7s var(--ease-out) var(--delay, 0ms),
+    transform 0.85s var(--ease-out) var(--delay, 0ms),
+    filter 0.7s var(--ease-out) var(--delay, 0ms);
+  will-change: transform, opacity, filter;
+}
+
+.lv-line.is-next { opacity: max(0.12, calc(0.56 - var(--d) * 0.1)); }
+.lv-line.is-past { opacity: max(0.08, calc(0.34 - var(--d) * 0.07)); }
+
+.lv-line.is-active {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0px) drop-shadow(0 0 0.5em color-mix(in oklab, var(--clay) 34%, transparent));
+}
+
+/* Mots : remplissage progressif, façon karaoké */
+.lv-w {
+  display: inline-block;
+  padding: 0.06em 0.02em;
+  margin: -0.06em -0.02em;
+}
+
+.lv-line.is-active .lv-w {
+  color: transparent;
+  background-image:
+    linear-gradient(var(--c, var(--clay)), var(--c, var(--clay))),
+    linear-gradient(rgba(246, 242, 234, 0.5), rgba(246, 242, 234, 0.5));
+  background-repeat: no-repeat;
+  background-size: calc(var(--wp, 0) * 100%) 100%, 100% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  transform: translateY(calc(var(--wp, 0) * -0.04em));
+}
+
+/* Interlude : trois points qui s'allument pendant la pause instrumentale */
+.lv-gap {
+  display: flex;
+  align-items: center;
+  gap: 0.34em;
+  height: 1.14em;
+}
+
+.lv-gap i {
+  width: 0.34em;
+  height: 0.34em;
+  border-radius: 50%;
+  background: rgba(246, 242, 234, 0.55);
+  opacity: 0.35;
+  scale: 0.8;
+  transition: opacity 0.5s var(--ease-out), scale 0.5s var(--ease-out), background-color 0.5s;
+}
+
+.lv-gap i.on {
+  opacity: 1;
+  scale: 1.08;
+  background: var(--turquoise);
+}
+
+.lv-gap.is-active { animation: lv-breathe 2.8s ease-in-out infinite; }
+
+@keyframes lv-breathe {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -0.08em; }
+}
+
+/* Paroles non synchronisées : simple texte défilant */
+.lv--plain {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.lv--plain::-webkit-scrollbar { display: none; }
+
+.lv--plain .lv-track {
+  transform: none !important;
+  padding-top: 16cqh;
+  padding-bottom: 28cqh;
+}
+
+.lv--plain .lv-line {
+  font-size: clamp(19px, 4.1cqmin, 42px);
+  font-weight: 600;
+  line-height: 1.22;
+  margin-bottom: 0.4em;
+  opacity: 0.88;
+  transform: none;
+  filter: none;
+  will-change: auto;
+}
+
+.lv--plain .lv-line.lv-blank { height: 0.9em; margin: 0; }
+
+/* Pose un état sans animer (changement de morceau, redimensionnement) */
+.lv-instant .lv-track,
+.lv-instant .lv-line { transition: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-track, .lv-line { transition-duration: 0.01ms !important; transition-delay: 0s !important; }
+  .lv-line { filter: none; }
+  .lv-gap.is-active { animation: none; }
+}

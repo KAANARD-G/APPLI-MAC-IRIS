@@ -1,0 +1,37 @@
+appId: app.irislyrics.mac
+productName: Iris
+copyright: Iris
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - package.json
+  - src/**/*
+  - "!src/**/*.map"
+
+# Aucune dépendance native : rien à recompiler.
+npmRebuild: false
+
+mac:
+  category: public.app-category.music
+  # Un seul .dmg qui fonctionne sur Apple Silicon et sur Intel.
+  target:
+    - target: dmg
+      arch: universal
+  # Nom stable : le site pointe vers .../releases/latest/download/Iris-macOS.dmg
+  artifactName: Iris-macOS.${ext}
+  minimumSystemVersion: "13.0"
+  # Signature « ad hoc » : pas de compte développeur Apple requis (l'app n'est pas notarisée).
+  # Pour une vraie signature Developer ID + notarisation, voir le README (section « Signature »).
+  identity: "-"
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSAppleEventsUsageDescription: Iris a besoin de lire le titre et la position du morceau en cours dans Spotify et Musique pour afficher ses paroles au bon moment.
+
+dmg:
+  title: Iris
+  icon: icon.png

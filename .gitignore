@@ -1,0 +1,19 @@
+# Dépendances et builds
+node_modules/
+app/dist/
+dist/
+
+# macOS / éditeurs
+.DS_Store
+.idea/
+.vscode/
+
+# Secrets : ne jamais les versionner (la signature se configure via les secrets GitHub, voir le README)
+.env
+.env.*
+*.p12
+*.pem
+*.key
+*.cer
+*.provisionprofile
+.netlify/

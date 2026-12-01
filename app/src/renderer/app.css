@@ -1,0 +1,214 @@
+* { box-sizing: border-box; }
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--ink-0);
+  color: var(--text);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+.app { position: relative; height: 100%; }
+
+/* ---- Barre du haut ---------------------------------------------------- */
+
+.topbar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 4;
+  height: 68px;
+  padding: 0 18px 0 96px; /* laisse la place aux boutons de fenêtre macOS */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  -webkit-app-region: drag;
+}
+body[data-platform="other"] .topbar { padding-left: 18px; }
+
+.now { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.now[hidden] { display: none; }
+
+.cover {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 9px;
+  object-fit: cover;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+}
+.cover[hidden] { display: none; }
+
+.meta { min-width: 0; }
+.title {
+  font: 700 15px/1.2 var(--font-display);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.sub #artist { overflow: hidden; text-overflow: ellipsis; }
+
+.chip {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-0);
+  background: var(--clay);
+}
+.chip[hidden] { display: none; }
+
+/* ---- Outils ------------------------------------------------------------ */
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto; /* toujours à droite, même quand le titre n'est pas affiché */
+  -webkit-app-region: no-drag;
+  transition: opacity 0.5s ease;
+}
+body.ui-hidden .tools { opacity: 0; }
+body.ui-hidden .tools:hover, .tools:focus-within { opacity: 1; }
+
+.seg {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.offset {
+  min-width: 54px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-dim);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 0.2s, color 0.2s;
+}
+.icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon:hover { background: rgba(255, 255, 255, 0.14); }
+.icon:focus-visible, .btn:focus-visible { outline: 2px solid var(--turquoise); outline-offset: 2px; }
+.icon.pill { background: rgba(255, 255, 255, 0.08); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.icon.pill[aria-pressed="true"] { background: var(--turquoise); color: var(--ink-0); }
+
+/* ---- Contenu ----------------------------------------------------------- */
+
+.main { position: absolute; inset: 0; z-index: 2; }
+#lyrics { transition: opacity 0.6s ease; }
+body[data-view="stage"] #lyrics { opacity: 0; pointer-events: none; }
+
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 32px;
+  text-align: center;
+  transition: opacity 0.5s ease;
+}
+body[data-view="lyrics"] .stage { opacity: 0; pointer-events: none; }
+
+.stage h1 {
+  margin: 28px 0 8px;
+  font: 700 clamp(24px, 4.4vmin, 40px)/1.15 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.stage p {
+  max-width: 34em;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.btn {
+  margin-top: 22px;
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 99px;
+  font: 600 14px var(--font-ui);
+  color: var(--ink-0);
+  background: linear-gradient(110deg, var(--clay), var(--coral));
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-out), filter 0.2s;
+}
+.btn:hover { transform: translateY(-1px); filter: brightness(1.06); }
+.btn[hidden] { display: none; }
+
+/* Anneau « iris » */
+.ring {
+  position: relative;
+  width: 104px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(from 20deg, var(--coral), var(--clay), var(--turquoise), var(--mist), var(--baltic), var(--coral));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
+  animation: spin 16s linear infinite;
+}
+body[data-stage="loading"] .ring { animation-duration: 3.2s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Progression ------------------------------------------------------- */
+
+.progress {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 3;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.07);
+}
+.progress i {
+  display: block;
+  height: 100%;
+  transform-origin: 0 50%;
+  transform: scaleX(var(--p, 0));
+  background: linear-gradient(90deg, var(--turquoise), var(--clay));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring { animation: none; }
+}

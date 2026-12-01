@@ -1,0 +1,79 @@
+name: Compiler l'app macOS
+
+# Se lance quand on pousse un tag de version (ex. v1.0.0) : compile le .dmg et le publie
+# dans les Releases GitHub. Se lance aussi à la main (onglet Actions › Run workflow) pour
+# tester la compilation : dans ce cas le .dmg est seulement disponible comme artefact du run.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    permissions:
+      contents: write # nécessaire pour créer la Release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Le tag correspond à la version de l'app
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(node -p "require('./app/package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Le tag $GITHUB_REF_NAME ne correspond pas à la version $version de app/package.json" >&2
+            exit 1
+          fi
+
+      - name: Vérifier la synchronisation de shared/
+        run: node scripts/sync-shared.mjs --check
+
+      - name: Installer les dépendances
+        working-directory: app
+        run: npm ci
+
+      - name: Tests
+        working-directory: app
+        run: npm test
+
+      - name: Compiler le .dmg (universel : Apple Silicon + Intel)
+        working-directory: app
+        run: npm run dist
+
+      - name: Vérifier le résultat
+        run: |
+          test -f app/dist/Iris-macOS.dmg
+          ls -lh app/dist/Iris-macOS.dmg
+          APP="$(find app/dist -maxdepth 2 -name Iris.app | head -1)"
+          echo "App : $APP"
+          ARCHS="$(lipo -archs "$APP/Contents/MacOS/Iris")"
+          echo "Architectures : $ARCHS"
+          echo "$ARCHS" | grep -q arm64
+          echo "$ARCHS" | grep -q x86_64
+          /usr/libexec/PlistBuddy -c "Print :NSAppleEventsUsageDescription" "$APP/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$APP/Contents/Info.plist"
+          codesign -dv "$APP" 2>&1 | head -8 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Iris-macOS
+          path: app/dist/Iris-macOS.dmg
+          if-no-files-found: error
+
+      - name: Publier la Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" app/dist/Iris-macOS.dmg \
+            --title "Iris ${GITHUB_REF_NAME#v}" \
+            --generate-notes

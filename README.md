@@ -1,0 +1,121 @@
+# Iris
+
+Les paroles synchronisées de ta musique, en grand sur ton Mac.
+
+Iris est une app macOS qui détecte le morceau en cours dans **Spotify** ou **Musique** (Apple Music) et
+affiche ses paroles en direct : la ligne chantée se remplit de couleur mot après mot, les autres
+s'estompent, et les passages instrumentaux ont leurs petits points de respiration.
+
+Ce dépôt contient trois choses :
+
+| Dossier | Contenu |
+| --- | --- |
+| [`app/`](app) | L'application macOS (Electron). |
+| [`site/`](site) | Le site de téléchargement, statique, hébergé sur Netlify. |
+| [`shared/`](shared) | Le moteur d'affichage des paroles, commun à l'app et à la démo animée du site. |
+
+La palette est celle du projet : `#ef767a` Light Coral · `#456990` Baltic Blue · `#49beaa` Ocean Mist ·
+`#49dcb1` Turquoise · `#eeb868` Sunlit Clay (voir [`shared/tokens.css`](shared/tokens.css)).
+
+## Comment ça marche
+
+- **Morceau en cours** : un petit script JXA (`osascript`) interroge Spotify et Musique chaque seconde
+  environ (titre, artiste, durée, position, état). Il n'interroge que les apps déjà ouvertes.
+  macOS demande une fois l'autorisation « Automatisation ». Iris ne pilote jamais la lecture.
+- **Paroles** : récupérées sur [LRCLIB](https://lrclib.net) (base collaborative, gratuite, sans clé d'API).
+  Seuls le titre, l'artiste, l'album et la durée du morceau sont envoyés. Paroles synchronisées si
+  elles existent, sinon texte seul, sinon un message.
+- **Affichage** : la position est estimée à chaque frame entre deux relevés, ce qui donne une animation
+  fluide. Un décalage réglable (boutons − / + ou touches `[` / `]`) compense les écarts éventuels.
+
+## Développer
+
+Prérequis : Node.js 22+. L'app elle-même ne se lance en vrai que sur macOS.
+
+```bash
+cd app
+npm install
+npm start          # lance Iris (nécessite macOS pour lire Spotify / Musique)
+npm run demo       # lance Iris avec le morceau de démonstration, sans lecteur de musique
+npm test           # tests unitaires (parseur LRC, client LRCLIB, lecture du lecteur, réglages)
+```
+
+Le moteur d'affichage vit dans [`shared/`](shared) et est **copié** dans `app/src/renderer/shared/` et
+`site/shared/` pour que l'app et le site restent autonomes. Après toute modification de `shared/` :
+
+```bash
+npm run sync       # à la racine : recopie shared/ vers l'app et le site
+npm run sync:check # vérifie que les copies sont à jour (exécuté par la CI)
+```
+
+Aperçu du site en local :
+
+```bash
+npm run site       # http://localhost:8080
+```
+
+## Publier une version de l'app
+
+Le `.dmg` est compilé par GitHub Actions sur un Mac ([`release.yml`](.github/workflows/release.yml)) :
+
+1. Mets à jour `version` dans [`app/package.json`](app/package.json) (ex. `1.0.1`) et commite.
+2. Crée et pousse le tag correspondant :
+   ```bash
+   git tag v1.0.1
+   git push origin v1.0.1
+   ```
+3. Le workflow compile un `Iris-macOS.dmg` **universel** (Apple Silicon + Intel), vérifie ses
+   architectures, puis le publie dans les [Releases](../../releases).
+
+Le site pointe vers `…/releases/latest/download/Iris-macOS.dmg` : le nom du fichier doit donc rester
+`Iris-macOS.dmg` (défini dans [`electron-builder.yml`](app/electron-builder.yml)). On peut aussi tester la
+compilation sans publier : onglet **Actions › Compiler l'app macOS › Run workflow**.
+
+> **Dépôt privé** : les fichiers d'une Release d'un dépôt privé ne sont téléchargeables que par les
+> personnes ayant accès au dépôt. Le bouton du site fonctionnera pour tout le monde une fois le dépôt public.
+> D'ici là, le site affiche un message « première version en préparation ».
+
+### Signature et notarisation (optionnel)
+
+Sans compte développeur Apple (99 $/an), l'app est signée « ad hoc » et **non notarisée** : macOS affiche
+un avertissement au premier lancement, expliqué sur le site (section Installation). Pour s'en passer :
+
+1. Rejoindre l'Apple Developer Program et créer un certificat *Developer ID Application*.
+2. Ajouter en **secrets du dépôt** (jamais dans le code) : `CSC_LINK` (certificat `.p12` en base64),
+   `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`.
+3. Dans `electron-builder.yml`, remplacer `identity: "-"` par la signature réelle et activer
+   `notarize: true`, puis transmettre ces secrets en variables d'environnement à l'étape de compilation.
+
+## Déployer le site sur Netlify
+
+1. Sur Netlify : **Add new site › Import an existing project**, choisir ce dépôt GitHub (privé ou public).
+2. Rien à régler : [`netlify.toml`](netlify.toml) indique déjà le dossier publié (`site`), la commande de
+   build et les en-têtes de sécurité. Aucune variable d'environnement n'est nécessaire.
+3. Optionnel : brancher un nom de domaine. L'étape de build ajoute automatiquement les balises canonical /
+   aperçu de partage avec l'adresse réelle du site.
+
+Le site n'utilise ni cookie, ni outil d'analyse, ni service tiers : seule la lecture de la dernière version
+(`api.github.com`) sort du domaine.
+
+## Avant de rendre le dépôt public
+
+- ✅ Aucun secret dans le dépôt (aucune clé d'API n'est nécessaire ; `.gitignore` exclut `.env`, certificats, etc.).
+- ⚠️ **Choisir une licence** et ajouter un fichier `LICENSE` : sans licence, le code reste « tous droits réservés ».
+- ⚠️ Le nom du dépôt (`kaanard-g/appli-mac-iris`) apparaît dans les liens de téléchargement du site
+  ([`site/index.html`](site/index.html), attribut `data-repo` du `<body>`). À mettre à jour si le dépôt est renommé.
+- Vérifier le contenu de l'historique Git avant de passer en public (rien de sensible n'y a été ajouté).
+
+## Dépannage
+
+- **« Iris ne peut pas être ouverte »** : voir la section *Installation* du site (Réglages Système › Confidentialité et sécurité › Ouvrir quand même), ou :
+  `xattr -dr com.apple.quarantine /Applications/Iris.app`
+- **Pas de paroles / « Autorise Iris à lire ta musique »** : Réglages Système › Confidentialité et sécurité › Automatisation, activer Spotify / Musique sous Iris.
+- **Paroles décalées** : ajuster avec les boutons − / + (ou `[` / `]`).
+
+## Crédits
+
+- Paroles : [LRCLIB](https://lrclib.net) — elles restent la propriété de leurs ayants droit.
+- Police : [Bricolage Grotesque](https://github.com/ateliertriay/bricolage), licence SIL OFL 1.1 ([`shared/fonts/OFL.txt`](shared/fonts/OFL.txt)).
+- [Electron](https://www.electronjs.org) et [electron-builder](https://www.electron.build).
+
+Iris est un projet indépendant, non affilié à Spotify ni à Apple.

@@ -1,0 +1,250 @@
+'use strict';
+
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { app, BrowserWindow, Menu, ipcMain, net, session, shell } = require('electron');
+
+const { NowPlayingPoller } = require('./nowplaying');
+const { createLyricsClient } = require('./lyrics');
+const { createSettings } = require('./settings');
+
+const IS_MAC = process.platform === 'darwin';
+const INDEX_FILE = path.join(__dirname, '..', 'renderer', 'index.html');
+const INDEX_URL = pathToFileURL(INDEX_FILE).href;
+const AUTOMATION_PANE = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation';
+const DEMO = process.env.IRIS_DEMO === '1' || process.argv.includes('--demo');
+
+let win = null;
+let settings = null;
+let lyricsClient = null;
+let poller = null;
+let menu = null;
+
+// Dernier état connu, renvoyé si la fenêtre se recharge.
+const last = { playback: null, lyrics: null };
+const current = { key: null, track: null, token: 0 };
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+// ---- Communication vers la fenêtre ------------------------------------
+
+function send(payload) {
+  if (win && !win.isDestroyed()) win.webContents.send('iris:event', payload);
+}
+
+function isTrusted(event) {
+  return event.senderFrame && event.senderFrame.url === INDEX_URL;
+}
+
+// ---- Paroles -----------------------------------------------------------
+
+async function loadLyrics(track) {
+  const token = ++current.token;
+  const emit = (payload) => {
+    last.lyrics = { type: 'lyrics', key: track.key, ...payload };
+    send(last.lyrics);
+  };
+
+  if (track.isAd) return emit({ status: 'ad' });
+  emit({ status: 'loading' });
+  try {
+    const result = await lyricsClient.find(track);
+    if (token === current.token) emit(result);
+  } catch (err) {
+    if (token === current.token) emit({ status: 'error' });
+  }
+}
+
+let idleStreak = 0;
+
+function onPlayback(ev) {
+  if (ev.state === 'idle') {
+    // Un raté ponctuel de lecture ne doit pas vider l'écran : on attend deux relevés vides d'affilée.
+    if (++idleStreak < 2) return;
+    // On oublie le morceau : s'il reprend plus tard, ses paroles seront renvoyées (depuis le cache).
+    current.key = null;
+    current.track = null;
+    last.lyrics = null;
+    last.playback = { type: 'playback', state: 'idle', denied: ev.denied || [] };
+    send(last.playback);
+    return;
+  }
+  idleStreak = 0;
+  last.playback ={ type: 'playback', state: ev.state, source: ev.source, position: ev.position, track: ev.track };
+  send(last.playback);
+
+  if (ev.track.key !== current.key) {
+    current.key = ev.track.key;
+    current.track = ev.track;
+    loadLyrics(ev.track);
+  }
+}
+
+// ---- Préférences -------------------------------------------------------
+
+function setPin(value) {
+  const on = !!value;
+  if (win && !win.isDestroyed()) win.setAlwaysOnTop(on, 'floating');
+  settings.update({ alwaysOnTop: on });
+  const item = menu && menu.getMenuItemById('pin');
+  if (item) item.checked = on;
+  send({ type: 'settings', settings: settings.get() });
+}
+
+// ---- Fenêtre & menu ----------------------------------------------------
+
+function buildMenu() {
+  const template = [
+    ...(IS_MAC
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { role: 'about', label: 'À propos d’Iris' },
+              { type: 'separator' },
+              { role: 'hide', label: 'Masquer Iris' },
+              { role: 'hideOthers', label: 'Masquer les autres' },
+              { role: 'unhide', label: 'Tout afficher' },
+              { type: 'separator' },
+              { role: 'quit', label: 'Quitter Iris' },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: 'Affichage',
+      submenu: [
+        {
+          id: 'pin',
+          label: 'Toujours au premier plan',
+          type: 'checkbox',
+          accelerator: 'Alt+CmdOrCtrl+P',
+          checked: settings.get().alwaysOnTop,
+          click: (item) => setPin(item.checked),
+        },
+        { type: 'separator' },
+        { role: 'zoomIn', label: 'Agrandir le texte' },
+        { role: 'zoomOut', label: 'Réduire le texte' },
+        { role: 'resetZoom', label: 'Taille réelle' },
+        { type: 'separator' },
+        { role: 'togglefullscreen', label: 'Plein écran' },
+      ],
+    },
+    { role: 'windowMenu', label: 'Fenêtre' },
+  ];
+  menu = Menu.buildFromTemplate(template);
+  Menu.setApplicationMenu(menu);
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1080,
+    height: 720,
+    minWidth: 420,
+    minHeight: 360,
+    show: false,
+    backgroundColor: '#08111c',
+    title: 'Iris',
+    titleBarStyle: IS_MAC ? 'hiddenInset' : 'default',
+    trafficLightPosition: { x: 18, y: 20 },
+    webPreferences: {
+      preload: path.join(__dirname, '..', 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  });
+
+  win.once('ready-to-show', () => win.show());
+  win.setAlwaysOnTop(settings.get().alwaysOnTop, 'floating');
+
+  // La fenêtre ne doit jamais naviguer ailleurs ni en ouvrir d'autres.
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+
+  win.webContents.on('did-finish-load', () => {
+    if (last.playback) send(last.playback);
+    if (last.lyrics) send(last.lyrics);
+  });
+
+  win.on('closed', () => {
+    win = null;
+  });
+
+  win.loadFile(INDEX_FILE);
+}
+
+// ---- IPC ---------------------------------------------------------------
+
+function registerIpc() {
+  ipcMain.handle('iris:getInfo', (event) => {
+    if (!isTrusted(event)) return null;
+    return { version: app.getVersion(), platform: process.platform, demo: DEMO, settings: settings.get() };
+  });
+
+  ipcMain.handle('iris:setSettings', (event, partial) => {
+    if (!isTrusted(event)) return null;
+    if (partial && typeof partial === 'object' && 'alwaysOnTop' in partial) setPin(partial.alwaysOnTop);
+    return settings.update(partial);
+  });
+
+  ipcMain.on('iris:retryLyrics', (event) => {
+    if (!isTrusted(event) || !current.track) return;
+    lyricsClient.forget(current.track.key);
+    loadLyrics(current.track);
+  });
+
+  ipcMain.on('iris:openAutomationSettings', (event) => {
+    if (!isTrusted(event) || !IS_MAC) return;
+    shell.openExternal(AUTOMATION_PANE);
+  });
+}
+
+// ---- Démarrage ---------------------------------------------------------
+
+app.on('second-instance', () => {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+
+app.whenReady().then(() => {
+  app.setAboutPanelOptions({
+    applicationName: 'Iris',
+    applicationVersion: app.getVersion(),
+    copyright: 'Paroles fournies par LRCLIB (lrclib.net). Iris n’est affilié ni à Spotify ni à Apple.',
+  });
+
+  // Aucune permission web (caméra, micro, géoloc…) n'est jamais nécessaire.
+  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+
+  settings = createSettings(app.getPath('userData'));
+  lyricsClient = createLyricsClient({
+    fetch: (url, init) => net.fetch(url, init),
+    userAgent: `Iris/${app.getVersion()}`,
+  });
+
+  registerIpc();
+  buildMenu();
+  createWindow();
+
+  // La lecture du morceau en cours passe par osascript : elle n'existe que sur macOS.
+  if (IS_MAC && !DEMO) {
+    poller = new NowPlayingPoller();
+    poller.on('update', onPlayback);
+    poller.start();
+  }
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (poller) poller.stop();
+  app.quit();
+});

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#17304a"/>
+      <stop offset="1" stop-color="#08111c"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#eeb868"/>
+      <stop offset="1" stop-color="#ef767a"/>
+    </linearGradient>
+    <clipPath id="clip"><rect x="100" y="100" width="824" height="824" rx="190"/></clipPath>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="80"/></filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#bg)" filter="url(#shadow)"/>
+
+  <g clip-path="url(#clip)">
+    <circle cx="260" cy="230" r="330" fill="#456990" opacity="0.8" filter="url(#blur)"/>
+    <circle cx="790" cy="270" r="230" fill="#ef767a" opacity="0.32" filter="url(#blur)"/>
+    <circle cx="300" cy="830" r="250" fill="#49beaa" opacity="0.30" filter="url(#blur)"/>
+    <circle cx="800" cy="840" r="170" fill="#49dcb1" opacity="0.24" filter="url(#blur)"/>
+  </g>
+
+  <!-- L'iris : cinq segments, un par couleur de la palette -->
+  <g transform="rotate(-90 512 512)" fill="none" stroke-width="64" stroke-linecap="round" pathLength="100">
+    <circle cx="512" cy="512" r="285" pathLength="100" stroke="#ef767a" stroke-dasharray="15 85" stroke-dashoffset="-1.8"/>
+    <circle cx="512" cy="512" r="285" pathLength="100" stroke="#eeb868" stroke-dasharray="15 85" stroke-dashoffset="-21.8"/>
+    <circle cx="512" cy="512" r="285" pathLength="100" stroke="#49dcb1" stroke-dasharray="15 85" stroke-dashoffset="-41.8"/>
+    <circle cx="512" cy="512" r="285" pathLength="100" stroke="#49beaa" stroke-dasharray="15 85" stroke-dashoffset="-61.8"/>
+    <circle cx="512" cy="512" r="285" pathLength="100" stroke="#456990" stroke-dasharray="15 85" stroke-dashoffset="-81.8"/>
+  </g>
+
+  <!-- Trois lignes de paroles, la première « chantée » -->
+  <rect x="376" y="409" width="264" height="46" rx="23" fill="url(#line)"/>
+  <rect x="376" y="489" width="212" height="46" rx="23" fill="#f6f2ea" opacity="0.55"/>
+  <rect x="376" y="569" width="148" height="46" rx="23" fill="#f6f2ea" opacity="0.28"/>
+</svg>

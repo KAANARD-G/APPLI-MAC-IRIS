@@ -1,0 +1,284 @@
+/*
+ * Iris — logique de la fenêtre.
+ * Reçoit l'état de lecture et les paroles depuis le processus principal (window.iris),
+ * estime la position à chaque frame et la transmet au composant d'affichage.
+ */
+(() => {
+  'use strict';
+
+  const $ = (sel) => document.querySelector(sel);
+  const view = new IrisLyricsView($('#lyrics'));
+  const els = {
+    now: $('#now'), cover: $('#cover'), title: $('#title'), artist: $('#artist'), chip: $('#chip'),
+    offset: $('#offset'), pin: $('#pin'), progress: $('#progress'),
+    stageTitle: $('#stage-title'), stageText: $('#stage-text'), stageAction: $('#stage-action'),
+  };
+
+  const APP_NAMES = { Spotify: 'Spotify', Music: 'Musique' };
+  const OFFSET_STEP = 100; // ms
+  const HIDE_UI_AFTER = 3200; // ms
+
+  const state = {
+    platform: '',
+    playing: false,
+    position: 0,      // position (s) connue à l'instant `positionAt`
+    positionAt: 0,    // performance.now() correspondant
+    track: null,
+    lyrics: 'idle',   // idle | loading | synced | plain | none | instrumental | error | ad
+    denied: [],
+    offsetMs: 0,
+    pin: false,
+    demo: null,       // { startedAt } pendant l'aperçu
+  };
+
+  // ---- Position ---------------------------------------------------------
+
+  function currentPosition(now = performance.now()) {
+    if (state.demo) return ((now - state.demo.startedAt) / 1000) % IrisDemo.track.duration;
+    return state.playing ? state.position + (now - state.positionAt) / 1000 : state.position;
+  }
+
+  function acceptPosition(position, playing, trackChanged) {
+    const now = performance.now();
+    const estimate = currentPosition(now);
+    // Petits écarts : on lisse pour éviter les saccades ; grands écarts (saut, nouvelle piste) : on recale.
+    if (trackChanged || !state.playing || !playing || Math.abs(position - estimate) > 0.3) {
+      state.position = position;
+    } else {
+      state.position = state.position + (position - estimate) * 0.3;
+    }
+    state.positionAt = now;
+    state.playing = playing;
+  }
+
+  // ---- Écrans d'information ----------------------------------------------
+
+  function appList(names) {
+    return names.map((n) => APP_NAMES[n] || n).join(' et ');
+  }
+
+  function stageContent() {
+    const t = state.track;
+    switch (state.lyrics) {
+      case 'loading':
+        return { title: 'Recherche des paroles…', text: t ? `${t.title} — ${t.artist}` : '' };
+      case 'none':
+        return {
+          title: 'Pas de paroles pour ce titre',
+          text: 'Iris les cherche sur LRCLIB, une base collaborative : elles n’y sont peut-être pas (encore).',
+        };
+      case 'instrumental':
+        return { title: 'Instrumental', text: 'Pas de paroles ici : profite de la musique.' };
+      case 'ad':
+        return { title: 'Publicité en cours', text: 'Les paroles reviennent avec la musique.' };
+      case 'error':
+        return {
+          title: 'Paroles indisponibles',
+          text: 'Impossible de joindre le service de paroles. Vérifie ta connexion internet.',
+          action: { label: 'Réessayer', run: () => { state.lyrics = 'loading'; render(); window.iris.retryLyrics(); } },
+        };
+      default:
+        break;
+    }
+    if (state.denied.length) {
+      const apps = appList(state.denied);
+      return {
+        title: 'Autorise Iris à lire ta musique',
+        text: `macOS bloque l’accès à ${apps}. Ouvre Réglages Système › Confidentialité et sécurité › Automatisation, puis active ${apps} sous Iris.`,
+        action: { label: 'Ouvrir les réglages', run: () => window.iris.openAutomationSettings() },
+      };
+    }
+    if (state.platform && state.platform !== 'darwin') {
+      return {
+        title: 'Iris est conçue pour macOS',
+        text: 'La lecture de Spotify et de Musique n’est disponible que sur Mac. Tu peux tout de même voir l’aperçu.',
+        action: { label: 'Voir un aperçu', run: startDemo },
+      };
+    }
+    return {
+      title: 'En attente de musique',
+      text: 'Lance un morceau dans Spotify ou Musique : ses paroles s’afficheront ici.',
+      action: { label: 'Voir un aperçu', run: startDemo },
+    };
+  }
+
+  // ---- Rendu --------------------------------------------------------------
+
+  let stageAction = null;
+
+  function render() {
+    const showLyrics = !!state.demo || (!!state.track && (state.lyrics === 'synced' || state.lyrics === 'plain'));
+    document.body.dataset.view = showLyrics ? 'lyrics' : 'stage';
+    document.body.dataset.stage = state.lyrics;
+
+    if (!showLyrics) {
+      const s = stageContent();
+      els.stageTitle.textContent = s.title;
+      els.stageText.textContent = s.text || '';
+      stageAction = s.action || null;
+      els.stageAction.hidden = !stageAction;
+      if (stageAction) els.stageAction.textContent = stageAction.label;
+    }
+
+    // En-tête
+    const track = state.demo ? IrisDemo.track : state.track;
+    els.now.hidden = !track;
+    if (track) {
+      els.title.textContent = track.title;
+      els.artist.textContent = track.artist;
+      const artwork = state.demo ? '' : track.artwork;
+      if (els.cover.getAttribute('src') !== (artwork || null)) {
+        if (artwork) els.cover.src = artwork;
+        else els.cover.removeAttribute('src');
+      }
+      els.cover.hidden = !artwork;
+    }
+
+    let chip = '';
+    if (state.demo) chip = 'Aperçu · Échap pour quitter';
+    else if (state.track && !state.playing) chip = 'En pause';
+    else if (state.lyrics === 'plain') chip = 'Texte seul';
+    els.chip.textContent = chip;
+    els.chip.hidden = !chip;
+
+    // Réglages
+    const seconds = (state.offsetMs / 1000).toFixed(1).replace('.', ',');
+    els.offset.textContent = `${state.offsetMs > 0 ? '+' : state.offsetMs < 0 ? '−' : ''}${seconds.replace('-', '')} s`;
+    els.pin.setAttribute('aria-pressed', String(state.pin));
+
+    ensureLoop();
+  }
+
+  // ---- Boucle d'animation -------------------------------------------------
+
+  let rafId = 0;
+
+  function frame() {
+    rafId = 0;
+    const now = performance.now();
+    const pos = currentPosition(now);
+    view.update(pos + state.offsetMs / 1000);
+
+    const track = state.demo ? IrisDemo.track : state.track;
+    const duration = track && track.duration ? track.duration : 0;
+    els.progress.style.setProperty('--p', duration ? Math.min(1, pos / duration).toFixed(4) : '0');
+
+    if (state.demo || state.playing) rafId = requestAnimationFrame(frame);
+  }
+
+  function ensureLoop() {
+    if (!rafId) rafId = requestAnimationFrame(frame);
+  }
+
+  // ---- Événements du processus principal ---------------------------------
+
+  function onPlayback(ev) {
+    if (ev.state === 'idle') {
+      const wasActive = !!state.track;
+      state.track = null;
+      state.playing = false;
+      state.denied = ev.denied || [];
+      state.lyrics = 'idle';
+      if (wasActive) view.clear();
+      render();
+      return;
+    }
+
+    if (state.demo) stopDemo(); // la vraie musique reprend la main
+
+    const changed = !state.track || state.track.key !== ev.track.key;
+    state.denied = [];
+    state.track = ev.track;
+    acceptPosition(ev.position, ev.state === 'playing', changed);
+
+    if (changed) {
+      view.clear();
+      state.lyrics = ev.track.isAd ? 'ad' : 'loading';
+    }
+    render();
+  }
+
+  function onLyrics(ev) {
+    if (!state.track || ev.key !== state.track.key) return;
+    state.lyrics = ev.status;
+    const t = currentPosition() + state.offsetMs / 1000;
+    if (ev.status === 'synced') view.setSynced(ev.lines, t);
+    else if (ev.status === 'plain') view.setPlain(ev.text);
+    else view.clear();
+    render();
+  }
+
+  function onSettings(s) {
+    state.offsetMs = s.offsetMs || 0;
+    state.pin = !!s.alwaysOnTop;
+    render();
+  }
+
+  // ---- Aperçu --------------------------------------------------------------
+
+  function startDemo() {
+    state.demo = { startedAt: performance.now() };
+    view.setSynced(IrisLrc.parseLrc(IrisDemo.lrc), 0);
+    render();
+  }
+
+  function stopDemo() {
+    state.demo = null;
+    view.clear();
+    render();
+  }
+
+  // ---- Interactions ---------------------------------------------------------
+
+  function changeOffset(deltaMs) {
+    state.offsetMs = Math.max(-5000, Math.min(5000, state.offsetMs + deltaMs));
+    window.iris.setSettings({ offsetMs: state.offsetMs });
+    render();
+  }
+
+  $('#offset-minus').addEventListener('click', () => changeOffset(-OFFSET_STEP));
+  $('#offset-plus').addEventListener('click', () => changeOffset(OFFSET_STEP));
+  els.pin.addEventListener('click', () => window.iris.setSettings({ alwaysOnTop: !state.pin }));
+  els.stageAction.addEventListener('click', () => stageAction && stageAction.run());
+
+  window.addEventListener('keydown', (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === '[') changeOffset(-OFFSET_STEP);
+    else if (e.key === ']') changeOffset(OFFSET_STEP);
+    else if (e.key === 'Escape' && state.demo) stopDemo();
+  });
+
+  // La barre d'outils s'efface quand la souris ne bouge plus.
+  let hideTimer = 0;
+  function pokeUi() {
+    document.body.classList.remove('ui-hidden');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (document.body.dataset.view === 'lyrics') document.body.classList.add('ui-hidden');
+    }, HIDE_UI_AFTER);
+  }
+  window.addEventListener('mousemove', pokeUi);
+  window.addEventListener('keydown', pokeUi);
+
+  // ---- Démarrage -------------------------------------------------------------
+
+  window.iris.onEvent((ev) => {
+    if (!ev) return;
+    if (ev.type === 'playback') onPlayback(ev);
+    else if (ev.type === 'lyrics') onLyrics(ev);
+    else if (ev.type === 'settings') onSettings(ev.settings);
+  });
+
+  window.iris.getInfo().then((info) => {
+    if (!info) return;
+    state.platform = info.platform;
+    document.body.dataset.platform = info.platform === 'darwin' ? 'mac' : 'other';
+    onSettings(info.settings);
+    if (info.demo) startDemo();
+    else render();
+  });
+
+  document.body.dataset.platform = 'mac';
+  render();
+  pokeUi();
+})();

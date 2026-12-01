@@ -1,0 +1,12 @@
+{
+  "name": "iris-workspace",
+  "private": true,
+  "description": "Iris — paroles synchronisées pour macOS (app + site de téléchargement)",
+  "scripts": {
+    "sync": "node scripts/sync-shared.mjs",
+    "sync:check": "node scripts/sync-shared.mjs --check",
+    "test": "npm run sync:check && npm --prefix app test",
+    "app": "npm --prefix app start",
+    "site": "npx --yes serve site -l 8080"
+  }
+}
