@@ -1,4 +1,4 @@
-/* Iris — design tokens (palette fournie : Light Coral, Baltic Blue, Ocean Mist, Turquoise, Sunlit Clay) */
+/* Iris — design tokens (palette : #494991 · #443D73 · #5C749F · #8299BB · #DAE1EC) */
 
 @font-face {
   font-family: "Bricolage Grotesque";
@@ -9,26 +9,30 @@
 }
 
 :root {
-  /* Palette */
-  --coral: #ef767a;     /* Light Coral */
-  --baltic: #456990;    /* Baltic Blue */
-  --mist: #49beaa;      /* Ocean Mist  */
-  --turquoise: #49dcb1; /* Turquoise   */
-  --clay: #eeb868;      /* Sunlit Clay */
+  /* Palette (coolors) */
+  --indigo: #494991;
+  --violet: #443d73;
+  --slate: #5c749f;
+  --steel: #8299bb;
+  --frost: #dae1ec;
+  /* Accent dérivé : un indigo éclairci, lisible sur fond sombre */
+  --peri: color-mix(in oklab, var(--indigo) 55%, var(--frost));
 
-  /* Fonds sombres dérivés du Baltic Blue */
-  --ink-0: #08111c;
-  --ink-1: #0d1a2a;
-  --ink-2: #14253a;
+  /* Fonds sombres dérivés du violet profond */
+  --ink-0: #0a0a18;
+  --ink-1: #12112b;
+  --ink-2: #1b1941;
   --ink-line: rgba(255, 255, 255, 0.09);
 
   /* Texte */
-  --text: #f6f2ea;
-  --text-dim: rgba(246, 242, 234, 0.68);
-  --text-faint: rgba(246, 242, 234, 0.42);
+  --text: #f3f5fa;
+  --text-dim: rgba(243, 245, 250, 0.68);
+  --text-faint: rgba(243, 245, 250, 0.42);
 
   --font-display: "Bricolage Grotesque", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
 
   --ease-out: cubic-bezier(0.2, 0.9, 0.25, 1);
+  /* Ressort léger (dépassement ~6 %) pour les mouvements « vivants » */
+  --ease-spring: linear(0, 0.2 6%, 0.62 14%, 0.92 22%, 1.05 31%, 1.06 38%, 1.03 48%, 1.005 62%, 0.998 78%, 1);
 }

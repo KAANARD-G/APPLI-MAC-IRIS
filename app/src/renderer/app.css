@@ -69,7 +69,7 @@ body[data-platform="other"] .topbar { padding-left: 18px; }
   font-size: 11px;
   font-weight: 600;
   color: var(--ink-0);
-  background: var(--clay);
+  background: var(--frost);
 }
 .chip[hidden] { display: none; }
 
@@ -128,9 +128,9 @@ body.ui-hidden .tools:hover, .tools:focus-within { opacity: 1; }
   stroke-linejoin: round;
 }
 .icon:hover { background: rgba(255, 255, 255, 0.14); }
-.icon:focus-visible, .btn:focus-visible { outline: 2px solid var(--turquoise); outline-offset: 2px; }
+.icon:focus-visible, .btn:focus-visible { outline: 2px solid var(--steel); outline-offset: 2px; }
 .icon.pill { background: rgba(255, 255, 255, 0.08); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
-.icon.pill[aria-pressed="true"] { background: var(--turquoise); color: var(--ink-0); }
+.icon.pill[aria-pressed="true"] { background: var(--steel); color: var(--ink-0); }
 
 /* ---- Contenu ----------------------------------------------------------- */
 
@@ -171,7 +171,7 @@ body[data-view="lyrics"] .stage { opacity: 0; pointer-events: none; }
   border-radius: 99px;
   font: 600 14px var(--font-ui);
   color: var(--ink-0);
-  background: linear-gradient(110deg, var(--clay), var(--coral));
+  background: linear-gradient(110deg, var(--frost), var(--peri));
   cursor: pointer;
   transition: transform 0.2s var(--ease-out), filter 0.2s;
 }
@@ -184,7 +184,7 @@ body[data-view="lyrics"] .stage { opacity: 0; pointer-events: none; }
   width: 104px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: conic-gradient(from 20deg, var(--coral), var(--clay), var(--turquoise), var(--mist), var(--baltic), var(--coral));
+  background: conic-gradient(from 20deg, var(--peri), var(--frost), var(--steel), var(--slate), var(--slate), var(--peri));
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 13px), #000 calc(100% - 12px));
   animation: spin 16s linear infinite;
@@ -206,7 +206,7 @@ body[data-stage="loading"] .ring { animation-duration: 3.2s; }
   height: 100%;
   transform-origin: 0 50%;
   transform: scaleX(var(--p, 0));
-  background: linear-gradient(90deg, var(--turquoise), var(--clay));
+  background: linear-gradient(90deg, var(--steel), var(--frost));
 }
 
 @media (prefers-reduced-motion: reduce) {

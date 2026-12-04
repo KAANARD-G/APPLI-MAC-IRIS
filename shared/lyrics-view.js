@@ -14,16 +14,23 @@
 
   // Couples de couleurs (tirés de la palette) qui alternent d'une ligne à l'autre.
   const FILLS = [
-    ['#eeb868', '#ef767a'], // Sunlit Clay → Light Coral
-    ['#49dcb1', '#49beaa'], // Turquoise → Ocean Mist
-    ['#ef767a', '#eeb868'], // Light Coral → Sunlit Clay
-    ['#49beaa', '#eeb868'], // Ocean Mist → Sunlit Clay
+    ['#dae1ec', '#8299bb'], // Frost → Steel
+    ['#8299bb', '#dae1ec'], // Steel → Frost
+    ['#dae1ec', '#a9a9e0'], // Frost → Indigo éclairci
+    ['#a9a9e0', '#dae1ec'], // Indigo éclairci → Frost
   ];
   const MIN_INTERLUDE = 2.6; // s — en dessous, une ligne vide n'affiche pas de points
   const FAR = 6;             // distance (en lignes) au-delà de laquelle l'effet est constant
   const ANCHOR = 0.4;        // la ligne active se place à 40 % de la hauteur
 
+  // Défilement « à ressort » : plus naturel qu'une courbe fixe, et il se rattrape sans à-coup si
+  // plusieurs lignes s'enchaînent vite. ζ ≈ 0,8 → un très léger dépassement.
+  const SPRING_K = 150;
+  const SPRING_C = 2 * Math.sqrt(SPRING_K) * 0.8;
+
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const reduceMotion = () =>
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function mix(a, b, t) {
     const pa = parseInt(a.slice(1), 16);
@@ -51,6 +58,14 @@
       this.times = [];
       this.active = -2;
       this.viewportH = 0;
+      this.onActive = null; // (index) => void, appelé à chaque changement de ligne chantée
+
+      // état du ressort de défilement
+      this.y = 0;
+      this.vy = 0;
+      this.ty = 0;
+      this.springRaf = 0;
+      this.snap = true;
 
       if (typeof ResizeObserver === 'function') {
         this._ro = new ResizeObserver(() => this._measure(true));
@@ -62,6 +77,9 @@
     }
 
     clear() {
+      this._stopSpring();
+      this.y = this.vy = this.ty = 0;
+      this.snap = true;
       this.track.textContent = '';
       this.track.style.removeProperty('transform');
       this.root.classList.remove('lv--plain');
@@ -165,6 +183,7 @@
     }
 
     destroy() {
+      this._stopSpring();
       if (this._ro) this._ro.disconnect();
       this.clear();
     }
@@ -196,6 +215,7 @@
       const cur = this.lines[idx];
       if (cur) cur.last = -1; // force le repeint du remplissage
       this._translate();
+      if (this.onActive && idx >= 0) this.onActive(idx);
     }
 
     _measure(instant) {
@@ -212,14 +232,57 @@
     _translate() {
       const l = this.lines[Math.max(0, this.active)];
       if (!l) return;
-      const y = this.viewportH * ANCHOR - (l.top + l.h / 2);
-      this.track.style.setProperty('transform', 'translate3d(0, ' + y.toFixed(1) + 'px, 0)');
+      this.ty = this.viewportH * ANCHOR - (l.top + l.h / 2);
+      if (this.snap || reduceMotion()) {
+        this._stopSpring();
+        this.y = this.ty;
+        this.vy = 0;
+        this._paint();
+      } else if (!this.springRaf) {
+        this._lastTick = 0;
+        this.springRaf = requestAnimationFrame((now) => this._tick(now));
+      }
+    }
+
+    _tick(now) {
+      this.springRaf = 0;
+      const dt = Math.min(0.034, this._lastTick ? (now - this._lastTick) / 1000 : 1 / 60);
+      this._lastTick = now;
+      // sous-pas fixes : stable même si une frame est longue
+      const steps = Math.max(1, Math.ceil(dt / 0.008));
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        const a = SPRING_K * (this.ty - this.y) - SPRING_C * this.vy;
+        this.vy += a * h;
+        this.y += this.vy * h;
+      }
+      if (Math.abs(this.ty - this.y) < 0.05 && Math.abs(this.vy) < 0.05) {
+        this.y = this.ty;
+        this.vy = 0;
+        this._paint();
+        return;
+      }
+      this._paint();
+      this.springRaf = requestAnimationFrame((n) => this._tick(n));
+    }
+
+    _stopSpring() {
+      if (this.springRaf) cancelAnimationFrame(this.springRaf);
+      this.springRaf = 0;
+    }
+
+    _paint() {
+      this.track.style.setProperty('transform', 'translate3d(0, ' + this.y.toFixed(2) + 'px, 0)');
     }
 
     /** Désactive les transitions le temps d'une frame (pose immédiate). */
     _flash() {
+      this.snap = true;
       this.root.classList.add('lv-instant');
-      requestAnimationFrame(() => requestAnimationFrame(() => this.root.classList.remove('lv-instant')));
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        this.root.classList.remove('lv-instant');
+        this.snap = false;
+      }));
     }
   }
 

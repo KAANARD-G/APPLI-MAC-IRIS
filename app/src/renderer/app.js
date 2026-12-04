@@ -8,6 +8,8 @@
 
   const $ = (sel) => document.querySelector(sel);
   const view = new IrisLyricsView($('#lyrics'));
+  IrisBackdrop.mountAll();
+  view.onActive = () => IrisBackdrop.pulse(0.45); // le fond « bat » à chaque nouvelle ligne
   const els = {
     now: $('#now'), cover: $('#cover'), title: $('#title'), artist: $('#artist'), chip: $('#chip'),
     offset: $('#offset'), pin: $('#pin'), progress: $('#progress'),

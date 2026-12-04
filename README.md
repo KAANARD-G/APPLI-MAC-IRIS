@@ -14,8 +14,12 @@ Ce dépôt contient trois choses :
 | [`site/`](site) | Le site de téléchargement, statique, hébergé sur Netlify. |
 | [`shared/`](shared) | Le moteur d'affichage des paroles, commun à l'app et à la démo animée du site. |
 
-La palette est celle du projet : `#ef767a` Light Coral · `#456990` Baltic Blue · `#49beaa` Ocean Mist ·
-`#49dcb1` Turquoise · `#eeb868` Sunlit Clay (voir [`shared/tokens.css`](shared/tokens.css)).
+La palette du projet : `#494991` · `#443D73` · `#5C749F` · `#8299BB` · `#DAE1EC`
+(voir [`shared/tokens.css`](shared/tokens.css), la seule source de ces couleurs).
+
+Le fond est un shader WebGL « soie nacrée » ([`shared/backdrop.js`](shared/backdrop.js)) qui bat à chaque
+nouvelle ligne ; sans WebGL ou avec « réduire les animations », le site retombe sur des taches de couleur CSS
+ou une image fixe. Le défilement des paroles utilise un ressort (voir [`shared/lyrics-view.js`](shared/lyrics-view.js)).
 
 ## Comment ça marche
 

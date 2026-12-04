@@ -14,9 +14,9 @@ body {
 }
 
 img, svg { display: block; max-width: 100%; }
-a { color: var(--turquoise); text-underline-offset: 3px; }
+a { color: var(--steel); text-underline-offset: 3px; }
 a:hover { color: #7ff0cc; }
-:focus-visible { outline: 2px solid var(--turquoise); outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 2px solid var(--steel); outline-offset: 3px; border-radius: 6px; }
 
 h1, h2, h3 { font-family: var(--font-display); margin: 0; line-height: 1.08; }
 p { margin: 0 0 1em; }
@@ -26,12 +26,12 @@ p { margin: 0 0 1em; }
 
 .skip {
   position: absolute; left: 12px; top: -60px; z-index: 100;
-  padding: 10px 16px; border-radius: 10px; background: var(--clay); color: var(--ink-0); font-weight: 600;
+  padding: 10px 16px; border-radius: 10px; background: var(--frost); color: var(--ink-0); font-weight: 600;
 }
 .skip:focus { top: 12px; }
 
 .grad {
-  background: linear-gradient(100deg, var(--clay) 10%, var(--coral) 90%);
+  background: linear-gradient(100deg, var(--frost) 10%, var(--peri) 90%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 
@@ -49,7 +49,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   padding: 10px 20px; border-radius: 99px; border: 0;
   font: 650 15px/1.2 var(--font-ui); text-decoration: none;
-  color: var(--ink-0); background: linear-gradient(105deg, var(--clay), var(--coral));
+  color: var(--ink-0); background: linear-gradient(105deg, var(--frost), var(--peri));
   box-shadow: 0 10px 34px -12px rgba(239, 118, 122, 0.7);
   transition: transform 0.25s var(--ease-out), box-shadow 0.25s, filter 0.25s;
 }
@@ -58,7 +58,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .btn-small { padding: 8px 16px; font-size: 14px; }
 .btn-big { padding: 16px 28px; font-size: 18px; }
 .btn-link { color: var(--text); font-weight: 600; text-decoration: none; padding: 14px 6px; }
-.btn-link::after { content: " →"; color: var(--turquoise); }
+.btn-link::after { content: " →"; color: var(--steel); }
 .btn-link:hover { color: var(--text); text-decoration: underline; }
 
 /* ---- Navigation ------------------------------------------------------------- */
@@ -86,7 +86,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 
 .eyebrow {
   margin: 0 0 18px; font: 650 13px/1.3 var(--font-ui);
-  letter-spacing: 0.12em; text-transform: uppercase; color: var(--clay);
+  letter-spacing: 0.12em; text-transform: uppercase; color: var(--frost);
 }
 
 .hero h1 {
@@ -101,8 +101,8 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .notice {
   margin: 14px 0 0; padding: 10px 14px; max-width: 30em;
   font-size: 14px; color: var(--text); border-radius: 12px;
-  background: color-mix(in oklab, var(--clay) 14%, transparent);
-  border: 1px solid color-mix(in oklab, var(--clay) 40%, transparent);
+  background: color-mix(in oklab, var(--frost) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--frost) 40%, transparent);
 }
 .notice[hidden] { display: none; }
 
@@ -119,13 +119,13 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .win-lyrics { position: absolute; inset: 0; }
 .win-bar { position: absolute; z-index: 3; inset: 0 0 auto 0; display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 .lights { display: flex; gap: 7px; }
-.lights i { width: 11px; height: 11px; border-radius: 50%; background: var(--coral); }
-.lights i:nth-child(2) { background: var(--clay); }
-.lights i:nth-child(3) { background: var(--turquoise); }
+.lights i { width: 11px; height: 11px; border-radius: 50%; background: var(--peri); }
+.lights i:nth-child(2) { background: var(--frost); }
+.lights i:nth-child(3) { background: var(--steel); }
 .win-title { font-size: 12.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .win-title b { color: var(--text); font-weight: 650; }
 .win-progress { position: absolute; z-index: 3; inset: auto 0 0 0; height: 3px; background: rgba(255, 255, 255, 0.07); }
-.win-progress i { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); background: linear-gradient(90deg, var(--turquoise), var(--clay)); }
+.win-progress i { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); background: linear-gradient(90deg, var(--steel), var(--frost)); }
 
 @media (min-width: 960px) {
   .hero-grid { grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: 56px; }
@@ -142,17 +142,17 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 /* Cartes */
 .cards { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
 .card {
-  --tint: var(--clay);
+  --tint: var(--frost);
   padding: 28px; border-radius: 24px;
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
   border: 1px solid var(--ink-line);
   transition: transform 0.3s var(--ease-out), border-color 0.3s;
 }
 .card:hover { transform: translateY(-4px); border-color: color-mix(in oklab, var(--tint) 50%, transparent); }
-.card.c-clay { --tint: var(--clay); }
-.card.c-coral { --tint: var(--coral); }
-.card.c-turquoise { --tint: var(--turquoise); }
-.card.c-mist { --tint: var(--mist); }
+.card.c-frost { --tint: var(--frost); }
+.card.c-peri { --tint: var(--peri); }
+.card.c-steel { --tint: var(--steel); }
+.card.c-slate { --tint: var(--slate); }
 .ico {
   display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: 20px;
   border-radius: 14px; color: var(--tint);
@@ -168,7 +168,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .num {
   display: block; margin-bottom: 8px;
   font: 800 clamp(4rem, 8vw, 6rem)/1 var(--font-display); letter-spacing: -0.05em;
-  background: linear-gradient(160deg, var(--turquoise), var(--clay) 70%, var(--coral));
+  background: linear-gradient(160deg, var(--steel), var(--frost) 70%, var(--peri));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .steps h3 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
@@ -181,11 +181,11 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .panel p { color: var(--text-dim); }
 .badge {
   display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px;
-  font: 800 16px var(--font-display); color: var(--ink-0); background: linear-gradient(135deg, var(--clay), var(--coral));
+  font: 800 16px var(--font-display); color: var(--ink-0); background: linear-gradient(135deg, var(--frost), var(--peri));
 }
 .list { margin: 0 0 14px; padding-left: 1.3em; color: var(--text-dim); }
 .list li { margin-bottom: 10px; padding-left: 4px; }
-.list li::marker { color: var(--clay); font-weight: 700; }
+.list li::marker { color: var(--frost); font-weight: 700; }
 .list strong, .panel strong { color: var(--text); font-weight: 600; }
 .small { font-size: 15px; }
 
@@ -198,7 +198,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
   padding: 12px 12px 12px 16px; border-radius: 14px; background: var(--ink-0); border: 1px solid var(--ink-line);
   overflow-x: auto;
 }
-.code code { color: var(--turquoise); white-space: nowrap; user-select: all; }
+.code code { color: var(--steel); white-space: nowrap; user-select: all; }
 .copy {
   flex: none; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--ink-line);
   background: rgba(255, 255, 255, 0.07); color: var(--text); font: 600 13px var(--font-ui); cursor: pointer;
@@ -216,7 +216,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after {
   content: ""; position: absolute; right: 24px; top: 50%; width: 10px; height: 10px; margin-top: -8px;
-  border-right: 2px solid var(--clay); border-bottom: 2px solid var(--clay);
+  border-right: 2px solid var(--frost); border-bottom: 2px solid var(--frost);
   transform: rotate(45deg); transition: transform 0.3s var(--ease-out);
 }
 .faq details[open] summary::after { transform: rotate(-135deg); margin-top: -3px; }

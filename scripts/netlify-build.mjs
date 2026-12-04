@@ -19,7 +19,7 @@ if (!/^https:\/\/[^\s"'<>]+$/.test(base)) {
   process.exit(0);
 }
 
-const alt = 'Iris affiche une ligne de paroles en couleur sur un fond dégradé bleu, corail et turquoise.';
+const alt = 'Iris affiche une ligne de paroles en couleur sur un fond irisé aux reflets indigo, violet et bleu acier.';
 const block = [
   `  <link rel="canonical" href="${base}/">`,
   `  <meta property="og:url" content="${base}/">`,

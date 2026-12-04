@@ -9,6 +9,10 @@
 
   if (demoEl && window.IrisLyricsView) {
     const view = new IrisLyricsView(demoEl);
+    if (window.IrisBackdrop) {
+      IrisBackdrop.mountAll();
+      view.onActive = () => IrisBackdrop.pulse(0.45);
+    }
     const lines = IrisLrc.parseLrc(IrisDemo.lrc);
     const total = IrisDemo.track.duration;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
