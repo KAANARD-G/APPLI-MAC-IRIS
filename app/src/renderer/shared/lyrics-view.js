@@ -12,15 +12,14 @@
 
   const { findActiveIndex, sungDuration } = root.IrisLrc;
 
-  // Couples de couleurs (tirés de la palette) qui alternent d'une ligne à l'autre.
-  // Avec IrisTheme, ils suivent le thème du morceau en cours.
-  const DEFAULT_FILLS = [
-    ['#dae1ec', '#8299bb'], // Frost → Steel
-    ['#8299bb', '#dae1ec'], // Steel → Frost
-    ['#dae1ec', '#a9a9e0'], // Frost → Indigo éclairci
-    ['#a9a9e0', '#dae1ec'], // Indigo éclairci → Frost
+  // Couples de couleurs (variables CSS de la palette) qui alternent d'une ligne à l'autre.
+  // Ce sont des références, pas des valeurs : le remplissage suit le thème en direct (IrisTheme).
+  const FILLS = [
+    ['--frost', '--steel'],
+    ['--steel', '--frost'],
+    ['--frost', '--accent'],
+    ['--accent', '--frost'],
   ];
-  const fillsNow = () => (root.IrisTheme ? root.IrisTheme.fills() : DEFAULT_FILLS);
 
   // Modes de mise en page animée : 'classic' (sobre), 'respire', 'derive', 'collage'.
   const MOTIONS = ['classic', 'respire', 'derive', 'collage'];
@@ -47,13 +46,6 @@
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
   const reduceMotion = () =>
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  function mix(a, b, t) {
-    const pa = parseInt(a.slice(1), 16);
-    const pb = parseInt(b.slice(1), 16);
-    const ch = (s) => Math.round(((pa >> s) & 255) * (1 - t) + ((pb >> s) & 255) * t);
-    return 'rgb(' + ch(16) + ', ' + ch(8) + ', ' + ch(0) + ')';
-  }
 
   function el(tag, cls, text) {
     const node = document.createElement(tag);
@@ -130,7 +122,6 @@
 
       let colorIdx = 0;
       let lineNo = 0;
-      const fills = fillsNow();
       for (const e of list) {
         lineNo++;
         const p = el('p', 'lv-line is-next');
@@ -147,7 +138,7 @@
           const seed = e.text + '|' + lineNo;
           p.style.setProperty('--r', rnd(seed, 'r').toFixed(3));  // inclinaison de la ligne (−1…1)
           p.style.setProperty('--x', rnd(seed, 'x').toFixed(3));  // décalage horizontal (−1…1)
-          const pair = fills[colorIdx++ % fills.length];
+          const pair = FILLS[colorIdx++ % FILLS.length];
           const weights = words.map((w) => w.length + 0.5);
           const total = weights.reduce((s, w) => s + w, 0);
           let acc = 0;
@@ -158,7 +149,8 @@
             span.style.setProperty('--k', weight.toFixed(3));
             span.style.setProperty('--wr', rnd(seed, 'wr' + k).toFixed(3));
             span.style.setProperty('--wy', rnd(seed, 'wy' + k).toFixed(3));
-            span.style.setProperty('--c', mix(pair[0], pair[1], words.length > 1 ? k / (words.length - 1) : 0));
+            const t = words.length > 1 ? k / (words.length - 1) : 0;
+            span.style.setProperty('--c', 'color-mix(in oklab, var(' + pair[0] + ') ' + Math.round((1 - t) * 100) + '%, var(' + pair[1] + '))');
             const from = acc / total;
             acc += weights[k];
             line.words.push({ el: span, from, to: acc / total, v: -1 });

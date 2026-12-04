@@ -17,6 +17,7 @@
   --frost: #dae1ec;
   /* Accent dérivé : un indigo éclairci, lisible sur fond sombre */
   --peri: color-mix(in oklab, var(--indigo) 55%, var(--frost));
+  --accent: #a9a9e0; /* indigo clair : remplissage des paroles (suit le thème avec IrisTheme) */
 
   /* Fonds sombres dérivés du violet profond */
   --ink-0: #0a0a18;

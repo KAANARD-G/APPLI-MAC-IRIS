@@ -8,6 +8,7 @@
 
   const $ = (sel) => document.querySelector(sel);
   const view = new IrisLyricsView($('#lyrics'));
+  view.setMotion('collage'); // tailles de mots variées, lignes qui s'inclinent et se déplacent
   IrisBackdrop.mountAll();
   view.onActive = () => IrisBackdrop.pulse(0.45); // le fond « bat » à chaque nouvelle ligne
   const els = {
@@ -213,6 +214,7 @@
     acceptPosition(ev.position, ev.state === 'playing', changed);
 
     if (changed) {
+      IrisTheme.forTrack(ev.track.key); // nouvelle ambiance de couleurs à chaque morceau
       view.clear();
       state.lyrics = ev.track.isAd ? 'ad' : 'loading';
     }

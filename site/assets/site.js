@@ -9,6 +9,7 @@
 
   if (demoEl && window.IrisLyricsView) {
     const view = new IrisLyricsView(demoEl);
+    view.setMotion('collage');
     if (window.IrisBackdrop) {
       IrisBackdrop.mountAll();
       view.onActive = () => IrisBackdrop.pulse(0.45);
@@ -27,9 +28,14 @@
       progressEl.style.setProperty('--p', Math.min(1, pos / total).toFixed(4));
     };
 
+    let prevPos = 0;
     const frame = (now) => {
       raf = 0;
-      paint(((now - t0) / 1000) % total);
+      const pos = ((now - t0) / 1000) % total;
+      // À chaque tour de la démo, comme pour un nouveau morceau : nouvelles couleurs.
+      if (pos < prevPos && window.IrisTheme) IrisTheme.next();
+      prevPos = pos;
+      paint(pos);
       if (visible) raf = requestAnimationFrame(frame);
     };
 

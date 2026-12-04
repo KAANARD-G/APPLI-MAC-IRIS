@@ -8,14 +8,14 @@
  *
  *   IrisTheme.forTrack('titre|artiste');   // choisit un thème pour ce morceau (≠ du précédent)
  *   IrisTheme.next();                      // thème suivant (aperçu du site)
- *   IrisTheme.fills();                     // couples de couleurs du remplissage karaoké
  */
 (function (root) {
   'use strict';
 
   const BASE = { violet: '#443d73', indigo: '#494991', slate: '#5c749f', steel: '#8299bb', frost: '#dae1ec' };
-  // Rotations de teinte (degrés). 0 = la palette d'origine.
-  const ANGLES = [0, 52, 118, 176, 232, 296];
+  // Rotations de teinte (degrés). 0 = la palette d'origine (indigo). On reste dans les bleus, violets,
+  // roses et turquoises, qui vont avec la palette ; pas de jaune ni de vert.
+  const ANGLES = [0, 38, 74, -34, -70, -104];
   const TWEEN_MS = 1500;
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -144,10 +144,5 @@
     },
     next() { goTo(index + 1, true); },
     set(i, animate) { goTo(i, !!animate); },
-    /** Couleurs de remplissage karaoké (cible du thème, pas la valeur en cours de transition). */
-    fills() {
-      const t = THEMES[index];
-      return [[t.frost, t.steel], [t.steel, t.frost], [t.frost, t.accent], [t.accent, t.frost]];
-    },
   };
 })(typeof self !== 'undefined' ? self : globalThis);
