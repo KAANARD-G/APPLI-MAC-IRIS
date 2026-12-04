@@ -111,6 +111,10 @@
 
   // ---- Boucle partagée par toutes les instances ------------------------------------------------
 
+  // Le fond évolue lentement : 30 images/s suffisent et laissent la moitié du GPU (et du thread
+  // principal) au texte, qui, lui, tourne à la fréquence de l'écran.
+  const STEP = 1 / 32;
+
   const instances = new Set();
   let raf = 0;
   let last = 0;
@@ -122,7 +126,11 @@
     let running = false;
     for (const inst of instances) {
       if (inst.live()) {
-        inst.draw(dt);
+        inst.acc += dt;
+        if (inst.acc >= STEP) {
+          inst.draw(inst.acc);
+          inst.acc = 0;
+        }
         running = true;
       }
     }
@@ -148,6 +156,7 @@
       this.visible = true;
       this.time = 8 + Math.random() * 40; // départ différent à chaque ouverture
       this.pulseV = 0;
+      this.acc = 0;
       this.still = reduceMotion();
       this.dead = false;
 
@@ -216,8 +225,8 @@
       const h = this.host.clientHeight;
       if (!w || !h) return;
       // On peint en basse résolution : le décor est doux, le navigateur l'agrandit sans effort.
-      let scale = Math.min(root.devicePixelRatio || 1, 1.5) * 0.5;
-      const maxPx = 900000;
+      let scale = Math.min(root.devicePixelRatio || 1, 1.5) * 0.45;
+      const maxPx = 700000;
       if (w * h * scale * scale > maxPx) scale = Math.sqrt(maxPx / (w * h));
       const cw = Math.max(2, Math.round(w * scale));
       const ch = Math.max(2, Math.round(h * scale));

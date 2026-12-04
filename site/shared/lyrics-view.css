@@ -31,7 +31,7 @@
   transform-origin: 0 58%;
   transform: scale(0.84);
   opacity: 0.4;
-  filter: blur(calc(var(--d) * 0.8px)) drop-shadow(0 0 0 transparent);
+  filter: blur(calc(var(--d) * 0.8px));
   transition:
     opacity 0.7s var(--ease-out) var(--delay, 0ms),
     transform 0.95s var(--ease-spring) var(--delay, 0ms),
@@ -45,7 +45,7 @@
 .lv-line.is-active {
   opacity: 1;
   transform: scale(1);
-  filter: blur(0px) drop-shadow(0 0 0.5em color-mix(in oklab, var(--frost) 34%, transparent));
+  filter: blur(0px);
 }
 
 /* Mots : remplissage progressif, façon karaoké */

@@ -19,12 +19,15 @@
   const APP_NAMES = { Spotify: 'Spotify', Music: 'Musique' };
   const OFFSET_STEP = 100; // ms
   const HIDE_UI_AFTER = 3200; // ms
+  const SKEW_TAU = 0.8;       // s — durée de résorption d'un petit écart de position
+  const SEEK_THRESHOLD = 0.45; // s — au-delà, on recale d'un coup (saut dans le morceau)
 
   const state = {
     platform: '',
     playing: false,
     position: 0,      // position (s) connue à l'instant `positionAt`
     positionAt: 0,    // performance.now() correspondant
+    skew: 0,          // écart (s) encore à résorber en douceur, voir acceptPosition
     track: null,
     lyrics: 'idle',   // idle | loading | synced | plain | none | instrumental | error | ad
     denied: [],
@@ -37,17 +40,23 @@
 
   function currentPosition(now = performance.now()) {
     if (state.demo) return ((now - state.demo.startedAt) / 1000) % IrisDemo.track.duration;
-    return state.playing ? state.position + (now - state.positionAt) / 1000 : state.position;
+    if (!state.playing) return state.position;
+    const dt = (now - state.positionAt) / 1000;
+    // L'écart avec le dernier relevé s'estompe progressivement (pas de saut visible).
+    return state.position + dt + (state.skew ? state.skew * Math.exp(-dt / SKEW_TAU) : 0);
   }
 
   function acceptPosition(position, playing, trackChanged) {
     const now = performance.now();
     const estimate = currentPosition(now);
-    // Petits écarts : on lisse pour éviter les saccades ; grands écarts (saut, nouvelle piste) : on recale.
-    if (trackChanged || !state.playing || !playing || Math.abs(position - estimate) > 0.3) {
-      state.position = position;
+    // Petits écarts : l'affichage continue sans à-coup depuis `estimate` et rejoint la vraie position
+    // en ~1 s (avant : un saut de 30 % à chaque relevé, visible comme un léger arrêt).
+    // Grands écarts (saut, nouvelle piste, pause) : on recale d'un coup.
+    state.position = position;
+    if (trackChanged || !state.playing || !playing || Math.abs(position - estimate) > SEEK_THRESHOLD) {
+      state.skew = 0;
     } else {
-      state.position = state.position + (position - estimate) * 0.3;
+      state.skew = estimate - position;
     }
     state.positionAt = now;
     state.playing = playing;
@@ -108,6 +117,15 @@
 
   let stageAction = null;
 
+  // N'écrit dans le DOM que si le texte change : render() est appelé à chaque relevé (~1 s) et
+  // chaque écriture inutile force un recalcul de mise en page au milieu d'une animation.
+  function setText(el, text) {
+    if (el.textContent !== text) el.textContent = text;
+  }
+  function setHidden(el, hidden) {
+    if (el.hidden !== hidden) el.hidden = hidden;
+  }
+
   function render() {
     const showLyrics = !!state.demo || (!!state.track && (state.lyrics === 'synced' || state.lyrics === 'plain'));
     document.body.dataset.view = showLyrics ? 'lyrics' : 'stage';
@@ -126,8 +144,8 @@
     const track = state.demo ? IrisDemo.track : state.track;
     els.now.hidden = !track;
     if (track) {
-      els.title.textContent = track.title;
-      els.artist.textContent = track.artist;
+      setText(els.title, track.title);
+      setText(els.artist, track.artist);
       const artwork = state.demo ? '' : track.artwork;
       if (els.cover.getAttribute('src') !== (artwork || null)) {
         if (artwork) els.cover.src = artwork;
@@ -140,12 +158,12 @@
     if (state.demo) chip = 'Aperçu · Échap pour quitter';
     else if (state.track && !state.playing) chip = 'En pause';
     else if (state.lyrics === 'plain') chip = 'Texte seul';
-    els.chip.textContent = chip;
-    els.chip.hidden = !chip;
+    setText(els.chip, chip);
+    setHidden(els.chip, !chip);
 
     // Réglages
     const seconds = (state.offsetMs / 1000).toFixed(1).replace('.', ',');
-    els.offset.textContent = `${state.offsetMs > 0 ? '+' : state.offsetMs < 0 ? '−' : ''}${seconds.replace('-', '')} s`;
+    setText(els.offset, `${state.offsetMs > 0 ? '+' : state.offsetMs < 0 ? '−' : ''}${seconds.replace('-', '')} s`);
     els.pin.setAttribute('aria-pressed', String(state.pin));
 
     ensureLoop();
