@@ -35,6 +35,8 @@
   transition:
     opacity 0.7s var(--ease-out) var(--delay, 0ms),
     transform 0.95s var(--ease-spring) var(--delay, 0ms),
+    translate 1.05s var(--ease-spring) var(--delay, 0ms),
+    rotate 1.05s var(--ease-spring) var(--delay, 0ms),
     filter 0.7s var(--ease-out) var(--delay, 0ms);
   will-change: transform, opacity, filter;
 }
@@ -64,7 +66,6 @@
   background-size: calc(var(--wp, 0) * 100%) 100%, 100% 100%;
   -webkit-background-clip: text;
   background-clip: text;
-  transform: translateY(calc(var(--wp, 0) * -0.04em));
 }
 
 /* Interlude : trois points qui s'allument pendant la pause instrumentale */
@@ -125,6 +126,42 @@
 
 .lv--plain .lv-line.lv-blank { height: 0.9em; margin: 0; }
 
+
+/* ---- Mouvement typographique ---------------------------------------------------------------
+ * Chaque ligne / mot reçoit des valeurs stables (--r, --x, --k, --wr, --wy, voir lyrics-view.js).
+ * Le mode choisi (classe lv--respire | lv--derive | lv--collage sur le conteneur) décide de ce
+ * qu'on en fait : taille des mots, inclinaison et décalage des lignes, « pop » du mot chanté.
+ */
+.lv { --pop: 0; --sx: 0cqw; --sr: 0deg; }
+
+/* Respire : des mots plus ou moins gros, qui gonflent un instant quand ils sont chantés. */
+.lv--respire { --pop: 0.07; }
+.lv--respire .lv-w { font-size: calc(1em * (0.93 + 0.3 * var(--k, 0))); }
+
+/* Dérive : les lignes sont inclinées et décalées ; celle qui est chantée se redresse et se centre. */
+.lv--derive { --pop: 0.05; --sx: 9cqw; --sr: 4.6deg; }
+.lv--derive .lv-line { translate: calc(var(--x, 0) * var(--sx)) 0; rotate: calc(var(--r, 0) * var(--sr)); }
+.lv--derive .lv-line.is-active { --sx: 3cqw; --sr: 1.4deg; }
+.lv--derive .lv-w { font-size: calc(1em * (0.96 + 0.18 * var(--k, 0))); }
+
+/* Collage : tailles très variées, mots légèrement penchés et décalés, comme une affiche. */
+.lv--collage { --pop: 0.12; --sx: 7cqw; --sr: 2.6deg; }
+.lv--collage .lv-line { translate: calc(var(--x, 0) * var(--sx)) 0; rotate: calc(var(--r, 0) * var(--sr)); }
+.lv--collage .lv-line.is-active { --sx: 3cqw; --sr: 1.2deg; }
+.lv--collage .lv-w {
+  font-size: calc(1em * (0.8 + 0.6 * var(--k, 0)));
+  rotate: calc(var(--wr, 0) * 4.5deg);
+  translate: 0 calc(var(--wy, 0) * 0.08em);
+}
+
+/* Le mot chanté « pop » : il gonfle au fil de son remplissage puis revient à sa taille. */
+.lv-line.is-active .lv-w {
+  transform:
+    translateY(calc(var(--wp, 0) * -0.04em))
+    scale(calc(1 + var(--pop, 0) * sin(var(--wp, 0) * 3.14159)));
+  transform-origin: 50% 80%;
+}
+
 /* Pose un état sans animer (changement de morceau, redimensionnement) */
 .lv-instant .lv-track,
 .lv-instant .lv-line { transition: none !important; }
@@ -133,4 +170,6 @@
   .lv-track, .lv-line { transition-duration: 0.01ms !important; transition-delay: 0s !important; }
   .lv-line { filter: none; }
   .lv-gap.is-active { animation: none; }
+  .lv-line, .lv-w { rotate: none !important; translate: none !important; }
+  .lv { --pop: 0; }
 }

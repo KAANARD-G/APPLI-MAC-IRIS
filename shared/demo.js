@@ -18,7 +18,7 @@
     '[00:34.10]Quand le ciel prend ton visage',
     '[00:38.60]',
     '[00:41.20]Chante-moi les couleurs de demain',
-    '[00:45.00]Corail, turquoise et or pâle',
+    '[00:45.00]Indigo, brume et lumière pâle',
     '[00:48.80]Laisse la nuit nous porter plus loin',
     '[00:52.90]On a tout le temps, on a tout l’été',
     '[00:57.50]',

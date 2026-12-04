@@ -13,12 +13,28 @@
   const { findActiveIndex, sungDuration } = root.IrisLrc;
 
   // Couples de couleurs (tirés de la palette) qui alternent d'une ligne à l'autre.
-  const FILLS = [
+  // Avec IrisTheme, ils suivent le thème du morceau en cours.
+  const DEFAULT_FILLS = [
     ['#dae1ec', '#8299bb'], // Frost → Steel
     ['#8299bb', '#dae1ec'], // Steel → Frost
     ['#dae1ec', '#a9a9e0'], // Frost → Indigo éclairci
     ['#a9a9e0', '#dae1ec'], // Indigo éclairci → Frost
   ];
+  const fillsNow = () => (root.IrisTheme ? root.IrisTheme.fills() : DEFAULT_FILLS);
+
+  // Modes de mise en page animée : 'classic' (sobre), 'respire', 'derive', 'collage'.
+  const MOTIONS = ['classic', 'respire', 'derive', 'collage'];
+
+  function hash32(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+    h ^= h >>> 15;
+    h = Math.imul(h, 2246822507);
+    h ^= h >>> 13;
+    return h >>> 0;
+  }
+  // Valeur pseudo-aléatoire stable dans [-1, 1] : une même chanson donne toujours la même mise en page.
+  const rnd = (seed, salt) => ((hash32(seed + '#' + salt) % 2001) / 1000) - 1;
   const MIN_INTERLUDE = 2.6; // s — en dessous, une ligne vide n'affiche pas de points
   const FAR = 6;             // distance (en lignes) au-delà de laquelle l'effet est constant
   const ANCHOR = 0.4;        // la ligne active se place à 40 % de la hauteur
@@ -76,6 +92,14 @@
       }
     }
 
+    /** Change le style de mouvement du texte (voir MOTIONS) ; remesure les lignes. */
+    setMotion(mode) {
+      if (!MOTIONS.includes(mode)) mode = 'classic';
+      for (const m of MOTIONS) this.root.classList.toggle('lv--' + m, m === mode);
+      this.motion = mode;
+      this._measure(true);
+    }
+
     clear() {
       this._stopSpring();
       this.y = this.vy = this.ty = 0;
@@ -105,7 +129,10 @@
       if (!list.length) return;
 
       let colorIdx = 0;
+      let lineNo = 0;
+      const fills = fillsNow();
       for (const e of list) {
+        lineNo++;
         const p = el('p', 'lv-line is-next');
         const line = { el: p, time: e.time, text: e.text, words: [], dots: null, dur: 0, last: -1, top: 0, h: 0 };
 
@@ -117,12 +144,20 @@
           line.dots.forEach((d) => p.appendChild(d));
         } else {
           const words = e.text.split(' ');
-          const pair = FILLS[colorIdx++ % FILLS.length];
+          const seed = e.text + '|' + lineNo;
+          p.style.setProperty('--r', rnd(seed, 'r').toFixed(3));  // inclinaison de la ligne (−1…1)
+          p.style.setProperty('--x', rnd(seed, 'x').toFixed(3));  // décalage horizontal (−1…1)
+          const pair = fills[colorIdx++ % fills.length];
           const weights = words.map((w) => w.length + 0.5);
           const total = weights.reduce((s, w) => s + w, 0);
           let acc = 0;
           words.forEach((w, k) => {
             const span = el('span', 'lv-w', w);
+            // « poids » du mot (0…1) : les mots longs et le dernier mot de la ligne ressortent
+            const weight = clamp01(0.55 * clamp01((w.length - 3) / 7) + 0.3 * (rnd(seed, 'k' + k) * 0.5 + 0.5) + (k === words.length - 1 ? 0.25 : 0));
+            span.style.setProperty('--k', weight.toFixed(3));
+            span.style.setProperty('--wr', rnd(seed, 'wr' + k).toFixed(3));
+            span.style.setProperty('--wy', rnd(seed, 'wy' + k).toFixed(3));
             span.style.setProperty('--c', mix(pair[0], pair[1], words.length > 1 ? k / (words.length - 1) : 0));
             const from = acc / total;
             acc += weights[k];

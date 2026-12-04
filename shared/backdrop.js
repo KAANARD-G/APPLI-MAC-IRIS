@@ -116,6 +116,7 @@
   const STEP = 1 / 32;
 
   const instances = new Set();
+  let lastPalette = null;
   let raf = 0;
   let last = 0;
 
@@ -157,6 +158,7 @@
       this.time = 8 + Math.random() * 40; // départ différent à chaque ouverture
       this.pulseV = 0;
       this.acc = 0;
+      this.pal = lastPalette;
       this.still = reduceMotion();
       this.dead = false;
 
@@ -216,8 +218,18 @@
         time: gl.getUniformLocation(prog, 'uTime'),
         pulse: gl.getUniformLocation(prog, 'uPulse'),
       };
-      const pal = palette();
-      pal.forEach((c, i) => gl.uniform3f(gl.getUniformLocation(prog, 'uC' + i), c[0], c[1], c[2]));
+      this.prog = prog;
+      this.setPalette(this.pal || palette());
+    }
+
+    /** pal : cinq couleurs [r, g, b] (0–1), de la plus sombre à la plus claire. */
+    setPalette(pal) {
+      this.pal = pal;
+      if (this.dead || !this.prog) return;
+      const gl = this.gl;
+      gl.useProgram(this.prog);
+      pal.forEach((c, i) => gl.uniform3f(gl.getUniformLocation(this.prog, 'uC' + i), c[0], c[1], c[2]));
+      this.dirty = true;
     }
 
     _resize() {
@@ -247,6 +259,7 @@
 
     draw(dt) {
       if (this.dead) return;
+      this.dirty = false;
       const gl = this.gl;
       this.pulseV *= Math.exp(-dt * 1.7);
       this.time += dt * (1 + this.pulseV * 1.6);
@@ -289,6 +302,14 @@
     },
     pulse(amount) {
       for (const inst of instances) inst.pulse(amount == null ? 0.5 : amount);
+    },
+    /** Change les couleurs de tous les fonds (utilisé par IrisTheme pendant la transition). */
+    setPalette(pal) {
+      lastPalette = pal;
+      for (const inst of instances) {
+        inst.setPalette(pal);
+        if (inst.still) inst.draw(0); // image fixe : on la repeint avec les nouvelles couleurs
+      }
     },
   };
 
