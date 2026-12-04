@@ -79,6 +79,21 @@ compilation sans publier : onglet **Actions › Compiler l'app macOS › Run wor
 > personnes ayant accès au dépôt. Le bouton du site fonctionnera pour tout le monde une fois le dépôt public.
 > D'ici là, le site affiche un message « première version en préparation ».
 
+### Mises à jour de l'app installée
+
+Iris vérifie les Releases GitHub 8 s après son lancement, puis toutes les 6 h (et à la demande :
+menu **Iris › Rechercher les mises à jour…**). Si une version plus récente existe, un bandeau propose
+**Mettre à jour** : l'app télécharge le `.dmg`, contrôle sa taille et son empreinte SHA-256, se ferme,
+remplace `Iris.app` puis se relance toute seule ([`updater.js`](app/src/main/updater.js)).
+
+- Une version n'est proposée que si elle est publiée (ni brouillon, ni préversion) et si son `.dmg`
+  vient bien de ce dépôt. Pense à bien incrémenter `version` dans `app/package.json` à chaque Release.
+- Le remplacement est maison (pas `electron-updater`) car Squirrel.Mac refuse de mettre à jour une app
+  signée « ad hoc ». Limites tant qu'il n'y a pas de signature Developer ID : si `Applications` n'est pas
+  modifiable, Iris ouvre le `.dmg` pour une installation à la main ; et macOS peut redemander
+  l'autorisation « Automatisation » après une mise à jour.
+- Les versions antérieures à celle qui contient ce système (1.0.0) doivent être réinstallées une fois.
+
 ### Signature et notarisation (optionnel)
 
 Sans compte développeur Apple (99 $/an), l'app est signée « ad hoc » et **non notarisée** : macOS affiche

@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('iris', {
   setSettings: (partial) => ipcRenderer.invoke('iris:setSettings', partial),
   retryLyrics: () => ipcRenderer.send('iris:retryLyrics'),
   openAutomationSettings: () => ipcRenderer.send('iris:openAutomationSettings'),
+  installUpdate: () => ipcRenderer.send('iris:installUpdate'),
+  openReleases: () => ipcRenderer.send('iris:openReleases'),
   onEvent(callback) {
     const handler = (_event, payload) => callback(payload);
     ipcRenderer.on('iris:event', handler);

@@ -14,6 +14,7 @@
     now: $('#now'), cover: $('#cover'), title: $('#title'), artist: $('#artist'), chip: $('#chip'),
     offset: $('#offset'), pin: $('#pin'), progress: $('#progress'),
     stageTitle: $('#stage-title'), stageText: $('#stage-text'), stageAction: $('#stage-action'),
+    update: $('#update'), updateText: $('#update-text'), updateBar: $('#update-bar'), updateBtn: $('#update-btn'),
   };
 
   const APP_NAMES = { Spotify: 'Spotify', Music: 'Musique' };
@@ -234,6 +235,45 @@
     render();
   }
 
+  // ---- Mise à jour de l'app ---------------------------------------------------
+
+  let updateCanInstall = false;
+  let updateErrorTimer = 0;
+
+  function onUpdate(ev) {
+    clearTimeout(updateErrorTimer);
+    const { update, updateText, updateBar, updateBtn } = els;
+    const show = (text, { button = '', progress = null } = {}) => {
+      update.hidden = false;
+      updateText.textContent = text;
+      updateBtn.hidden = !button;
+      updateBtn.textContent = button;
+      updateBar.hidden = progress === null;
+      if (progress !== null) updateBar.style.setProperty('--p', String(progress));
+    };
+
+    if (ev.state === 'available') {
+      updateCanInstall = !!ev.canInstall;
+      show(`Iris ${ev.version} est disponible`, { button: updateCanInstall ? 'Mettre à jour' : 'Télécharger' });
+    } else if (ev.state === 'downloading') {
+      const pct = Math.round((ev.progress || 0) * 100);
+      show(`Téléchargement de la mise à jour… ${pct} %`, { progress: ev.progress || 0 });
+    } else if (ev.state === 'installing') {
+      show('Installation… Iris va se relancer.');
+    } else if (ev.state === 'error') {
+      show(ev.message || 'La mise à jour a échoué.', { button: 'Réessayer' });
+      updateCanInstall = true;
+      updateErrorTimer = setTimeout(() => { update.hidden = true; }, 12000);
+    } else {
+      update.hidden = true;
+    }
+  }
+
+  els.updateBtn.addEventListener('click', () => {
+    if (updateCanInstall) window.iris.installUpdate();
+    else window.iris.openReleases();
+  });
+
   // ---- Aperçu --------------------------------------------------------------
 
   function startDemo() {
@@ -287,6 +327,7 @@
     if (ev.type === 'playback') onPlayback(ev);
     else if (ev.type === 'lyrics') onLyrics(ev);
     else if (ev.type === 'settings') onSettings(ev.settings);
+    else if (ev.type === 'update') onUpdate(ev);
   });
 
   window.iris.getInfo().then((info) => {

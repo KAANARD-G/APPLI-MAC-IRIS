@@ -2,26 +2,31 @@
 
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, ipcMain, net, session, shell } = require('electron');
+const { spawn } = require('node:child_process');
+const { app, BrowserWindow, Menu, dialog, ipcMain, net, session, shell } = require('electron');
 
 const { NowPlayingPoller } = require('./nowplaying');
 const { createLyricsClient } = require('./lyrics');
 const { createSettings } = require('./settings');
+const { createUpdater } = require('./updater');
 
 const IS_MAC = process.platform === 'darwin';
 const INDEX_FILE = path.join(__dirname, '..', 'renderer', 'index.html');
 const INDEX_URL = pathToFileURL(INDEX_FILE).href;
 const AUTOMATION_PANE = 'x-apple.systempreferences:com.apple.preference.security?Privacy_Automation';
 const DEMO = process.env.IRIS_DEMO === '1' || process.argv.includes('--demo');
+const REPO = 'kaanard-g/appli-mac-iris';
+const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
 
 let win = null;
 let settings = null;
 let lyricsClient = null;
 let poller = null;
+let updater = null;
 let menu = null;
 
 // Dernier état connu, renvoyé si la fenêtre se recharge.
-const last = { playback: null, lyrics: null };
+const last = { playback: null, lyrics: null, update: null };
 const current = { key: null, track: null, token: 0 };
 
 if (!app.requestSingleInstanceLock()) {
@@ -93,6 +98,43 @@ function setPin(value) {
   send({ type: 'settings', settings: settings.get() });
 }
 
+// ---- Mises à jour --------------------------------------------------------
+
+// Reçoit les états du module updater : bandeau dans la fenêtre, et boîtes de dialogue pour une
+// recherche lancée à la main (menu). La vérification automatique, elle, reste silencieuse.
+function onUpdateState(s) {
+  if (s.state === 'available' || s.state === 'downloading' || s.state === 'installing' || s.state === 'error') {
+    last.update = { type: 'update', ...s };
+    send(last.update);
+  } else {
+    last.update = null;
+    send({ type: 'update', state: 'none' });
+  }
+  if (s.silent) return;
+
+  const parent = win && !win.isDestroyed() ? win : undefined;
+  if (s.state === 'none') {
+    dialog.showMessageBox(parent, { type: 'info', message: 'Iris est à jour.', detail: `Tu utilises la dernière version (${app.getVersion()}).`, buttons: ['OK'] });
+  } else if (s.state === 'error' && s.message) {
+    dialog.showMessageBox(parent, { type: 'warning', message: s.message, buttons: ['OK'] });
+  } else if (s.state === 'available') {
+    dialog
+      .showMessageBox(parent, {
+        type: 'info',
+        message: `Iris ${s.version} est disponible.`,
+        detail: s.canInstall ? 'Iris va télécharger la mise à jour, se fermer, puis se relancer toute seule.' : 'Télécharge la nouvelle version depuis la page des versions.',
+        buttons: [s.canInstall ? 'Mettre à jour' : 'Télécharger', 'Plus tard'],
+        defaultId: 0,
+        cancelId: 1,
+      })
+      .then(({ response }) => {
+        if (response !== 0) return;
+        if (s.canInstall) updater.install();
+        else shell.openExternal(RELEASES_URL);
+      });
+  }
+}
+
 // ---- Fenêtre & menu ----------------------------------------------------
 
 function buildMenu() {
@@ -103,6 +145,7 @@ function buildMenu() {
             label: app.name,
             submenu: [
               { role: 'about', label: 'À propos d’Iris' },
+              { label: 'Rechercher les mises à jour…', click: () => updater && updater.check() },
               { type: 'separator' },
               { role: 'hide', label: 'Masquer Iris' },
               { role: 'hideOthers', label: 'Masquer les autres' },
@@ -168,6 +211,7 @@ function createWindow() {
   win.webContents.on('did-finish-load', () => {
     if (last.playback) send(last.playback);
     if (last.lyrics) send(last.lyrics);
+    if (last.update) send(last.update);
   });
 
   win.on('closed', () => {
@@ -195,6 +239,14 @@ function registerIpc() {
     if (!isTrusted(event) || !current.track) return;
     lyricsClient.forget(current.track.key);
     loadLyrics(current.track);
+  });
+
+  ipcMain.on('iris:installUpdate', (event) => {
+    if (isTrusted(event) && updater) updater.install();
+  });
+
+  ipcMain.on('iris:openReleases', (event) => {
+    if (isTrusted(event)) shell.openExternal(RELEASES_URL);
   });
 
   ipcMain.on('iris:openAutomationSettings', (event) => {
@@ -228,6 +280,22 @@ app.whenReady().then(() => {
     userAgent: `Iris/${app.getVersion()}`,
   });
 
+  // Le .app en cours d'exécution : …/Iris.app/Contents/MacOS/Iris → …/Iris.app
+  const bundle = path.resolve(app.getPath('exe'), '..', '..', '..');
+  updater = createUpdater({
+    fetch: (url, init) => net.fetch(url, init),
+    repo: REPO,
+    currentVersion: app.getVersion(),
+    userAgent: `Iris/${app.getVersion()}`,
+    // Le remplacement automatique n'a de sens que pour l'app installée (pas en développement).
+    canInstall: IS_MAC && app.isPackaged && bundle.endsWith('.app'),
+    appBundlePath: bundle,
+    spawn: (cmd, args) => spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref(),
+    quit: () => app.quit(),
+    onState: onUpdateState,
+  });
+  if (IS_MAC && !DEMO && app.isPackaged) updater.startAutoCheck();
+
   registerIpc();
   buildMenu();
   createWindow();
@@ -246,5 +314,6 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (poller) poller.stop();
+  if (updater) updater.stop();
   app.quit();
 });
