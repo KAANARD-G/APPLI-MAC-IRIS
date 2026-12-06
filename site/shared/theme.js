@@ -13,9 +13,19 @@
   'use strict';
 
   const BASE = { violet: '#443d73', indigo: '#494991', slate: '#5c749f', steel: '#8299bb', frost: '#dae1ec' };
-  // Rotations de teinte (degrés). 0 = la palette d'origine (indigo). On reste dans les bleus, violets,
-  // roses et turquoises, qui vont avec la palette ; pas de jaune ni de vert.
-  const ANGLES = [0, 38, 74, -34, -70, -104];
+  const KEYS = ['violet', 'indigo', 'slate', 'steel', 'frost'];
+  // Thèmes intégrés : rotation de teinte (degrés) de la palette d'origine + coefficient de chroma.
+  const PRESETS = [
+    { id: 'indigo', name: 'Indigo', angle: 0 },
+    { id: 'orchidee', name: 'Orchidée', angle: 38 },
+    { id: 'cerise', name: 'Cerise', angle: 74 },
+    { id: 'cobalt', name: 'Cobalt', angle: -34 },
+    { id: 'lagon', name: 'Lagon', angle: -70 },
+    { id: 'jade', name: 'Jade', angle: -104 },
+    { id: 'ambre', name: 'Ambre', angle: 128 },
+    { id: 'menthe', name: 'Menthe', angle: -150 },
+    { id: 'graphite', name: 'Graphite', angle: 0, mono: true },
+  ];
   const TWEEN_MS = 1500;
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -61,27 +71,75 @@
 
   // ---- Construction d'un thème ----------------------------------------------------------------
 
-  function buildTheme(angle) {
+  function accentFrom(indigoHex) {
+    const ind = rgbToOklch(hexToRgb(indigoHex));
+    return rgbToHex(oklchToRgb({ L: 0.78, C: clamp(ind.C * 1.1, 0.07, 0.13), h: ind.h }));
+  }
+
+  function buildPreset({ angle, mono }) {
     const shifted = angle === 0 ? 1 : 1.3; // un peu plus de chroma quand on s'éloigne de la palette d'origine
     const out = {};
     for (const [name, hex] of Object.entries(BASE)) {
       const lch = rgbToOklch(hexToRgb(hex));
       const tint = name === 'frost' && angle !== 0 ? 0.03 : 0; // le « givre » prend une légère teinte
-      out[name] = rgbToHex(oklchToRgb({ L: lch.L, C: Math.min(0.2, lch.C * shifted + tint), h: lch.h + angle }));
+      const C = mono ? 0.012 : Math.min(0.2, lch.C * shifted + tint);
+      out[name] = rgbToHex(oklchToRgb({ L: lch.L, C, h: lch.h + angle }));
     }
-    // Accent clair dérivé de l'indigo (pour le remplissage des paroles et les liens)
-    const ind = rgbToOklch(hexToRgb(out.indigo));
-    out.accent = rgbToHex(oklchToRgb({ L: 0.78, C: clamp(ind.C * 1.1, 0.07, 0.13), h: ind.h }));
+    out.accent = mono ? rgbToHex(oklchToRgb({ L: 0.8, C: 0.012, h: 280 })) : accentFrom(out.indigo);
     return out;
   }
 
-  const THEMES = ANGLES.map(buildTheme);
+  /**
+   * Thème perso : cinq couleurs libres. Seule la lisibilité est garantie : le « givre » (texte) reste clair
+   * et le « brume » (mots déjà chantés) assez lumineux pour se détacher du fond sombre.
+   */
+  function buildCustom(colors) {
+    const out = {};
+    KEYS.forEach((k, i) => {
+      let lch = rgbToOklch(hexToRgb(colors[i]));
+      if (k === 'frost') lch = { ...lch, L: Math.max(lch.L, 0.84) };
+      if (k === 'steel') lch = { ...lch, L: clamp(lch.L, 0.55, 0.86) };
+      out[k] = rgbToHex(oklchToRgb(lch));
+    });
+    out.accent = accentFrom(out.indigo);
+    return out;
+  }
+
+  /** Palette complète (5 couleurs) à partir d'une seule couleur : même teinte, luminosités étagées. */
+  function fromColor(hex) {
+    const { C, h } = rgbToOklch(hexToRgb(hex));
+    const c = Math.max(C, 0.06);
+    const step = (L, k, dh) => rgbToHex(oklchToRgb({ L, C: Math.min(0.2, c * k), h: h + dh }));
+    return [step(0.33, 0.85, 0), step(0.46, 1, 0), step(0.6, 0.8, -10), step(0.74, 0.55, -18), step(0.91, 0.12, -18)];
+  }
+
+  function random() {
+    const h = Math.random() * 360;
+    const c = 0.1 + Math.random() * 0.08;
+    const L = 0.46 + Math.random() * 0.06;
+    return fromColor(rgbToHex(oklchToRgb({ L, C: c, h })));
+  }
+
+  const toList = (theme) => KEYS.map((k) => theme[k]);
 
   // ---- État et animation ----------------------------------------------------------------------
 
+  let custom = []; // [{ id, name, colors }]
+  let entries = []; // [{ id, name, theme, custom }]
   let index = 0;
-  let shown = THEMES[0]; // ce qui est affiché à l'écran (en cours de transition)
+  let auto = true; // true : une ambiance différente à chaque morceau
+  let shown = null; // ce qui est affiché à l'écran (en cours de transition)
   let raf = 0;
+
+  function rebuild() {
+    const currentId = entries[index] && entries[index].id;
+    entries = PRESETS.map((p) => ({ id: p.id, name: p.name, theme: buildPreset(p), custom: false }))
+      .concat(custom.map((c) => ({ id: c.id, name: c.name, theme: buildCustom(c.colors), custom: true })));
+    const at = entries.findIndex((e) => e.id === currentId);
+    index = at >= 0 ? at : 0;
+  }
+  rebuild();
+  shown = entries[0].theme;
 
   function mixHex(a, b, t) {
     const pa = hexToRgb(a);
@@ -92,23 +150,19 @@
   function paint(theme) {
     shown = theme;
     const style = document.documentElement.style;
-    for (const k of ['violet', 'indigo', 'slate', 'steel', 'frost']) style.setProperty('--' + k, theme[k]);
+    for (const k of KEYS) style.setProperty('--' + k, theme[k]);
     style.setProperty('--accent', theme.accent);
     style.setProperty('--peri', mixHex(theme.indigo, theme.frost, 0.45));
     // Fonds sombres dérivés du violet du thème
     const v = rgbToOklch(hexToRgb(theme.violet));
-    const ink = (L, C) => rgbToHex(oklchToRgb({ L, C, h: v.h }));
+    const ink = (L, C) => rgbToHex(oklchToRgb({ L, C: Math.min(C, Math.max(v.C, 0.01)), h: v.h }));
     style.setProperty('--ink-0', ink(0.12, 0.03));
     style.setProperty('--ink-1', ink(0.17, 0.05));
     style.setProperty('--ink-2', ink(0.23, 0.075));
-    if (root.IrisBackdrop) {
-      IrisBackdrop.setPalette(['violet', 'indigo', 'slate', 'steel', 'frost'].map((k) => hexToRgb(theme[k])));
-    }
+    if (root.IrisBackdrop) IrisBackdrop.setPalette(KEYS.map((k) => hexToRgb(theme[k])));
   }
 
-  function goTo(i, animate) {
-    index = ((i % THEMES.length) + THEMES.length) % THEMES.length;
-    const target = THEMES[index];
+  function tweenTo(target, animate) {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (!animate || reduceMotion()) {
@@ -128,6 +182,11 @@
     raf = requestAnimationFrame(step);
   }
 
+  function goTo(i, animate) {
+    index = ((i % entries.length) + entries.length) % entries.length;
+    tweenTo(entries[index].theme, animate);
+  }
+
   function hashStr(s) {
     let h = 2166136261;
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -135,13 +194,35 @@
   }
 
   root.IrisTheme = {
-    count: THEMES.length,
+    KEYS,
+    get count() { return entries.length; },
     index: () => index,
-    /** Thème déterministe pour un morceau, toujours différent de l'actuel. */
+    currentId: () => entries[index].id,
+    isAuto: () => auto,
+    /** [{ id, name, colors: [5 hex], custom }] : thèmes intégrés puis thèmes perso. */
+    list: () => entries.map((e) => ({ id: e.id, name: e.name, colors: toList(e.theme), custom: e.custom })),
+    /** Thèmes perso [{ id, name, colors }] (déjà validés par le processus principal). */
+    setCustom(list) {
+      custom = Array.isArray(list) ? list : [];
+      rebuild();
+    },
+    /** 'auto' (change à chaque morceau) ou l'id d'un thème précis. Un id inconnu revient à 'auto'. */
+    select(id, animate = true) {
+      const at = entries.findIndex((e) => e.id === id);
+      auto = at < 0;
+      if (at >= 0) goTo(at, animate);
+      else tweenTo(entries[index].theme, false);
+    },
+    /** Nouveau morceau : en mode auto, thème déterministe pour ce morceau, toujours différent de l'actuel. */
     forTrack(key) {
-      const offset = 1 + (hashStr(String(key || '')) % (THEMES.length - 1));
+      if (!auto) return;
+      const offset = 1 + (hashStr(String(key || '')) % (entries.length - 1));
       goTo(index + offset, true);
     },
+    /** Aperçu en direct de cinq couleurs en cours de création (rien n'est enregistré). */
+    preview(colors) { tweenTo(buildCustom(colors), false); },
+    fromColor,
+    random,
     next() { goTo(index + 1, true); },
     set(i, animate) { goTo(i, !!animate); },
   };

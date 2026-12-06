@@ -1,0 +1,239 @@
+/*
+ * Iris — panneau « Personnaliser » : thèmes (intégrés et perso), fond, police, taille du texte, synchro.
+ * Tout est construit avec le DOM (pas d'innerHTML) ; les couleurs passent par des variables CSS.
+ *
+ *   const panel = IrisPanel.create(rootElement, api);
+ *   api : { get() → réglages, set(partial), hasTrack() → bool, trackOffset() → ms, setTrackOffset(ms) }
+ */
+(function (root) {
+  'use strict';
+
+  const COLOR_LABELS = [
+    ['Fond', 'ombres du fond'],
+    ['Profondeur', 'couleur principale'],
+    ['Milieu', 'reflets'],
+    ['Brume', 'mots déjà chantés'],
+    ['Lumière', 'texte'],
+  ];
+  const FONTS = [
+    ['defaut', 'Bricolage (par défaut)'],
+    ['systeme', 'Système (SF Pro)'],
+    ['arrondie', 'Arrondie'],
+    ['serif', 'Serif (New York)'],
+    ['mono', 'Mono (SF Mono)'],
+  ];
+  const BACKDROPS = [['auto', 'Auto'], ['aura', 'Halos'], ['silk', 'Soie']];
+  const MAX_CUSTOM = 24;
+
+  function h(tag, props, ...kids) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') node.className = v;
+      else if (k === 'text') node.textContent = v;
+      else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) node.append(kid);
+    return node;
+  }
+
+  const gradient = (colors) => 'linear-gradient(100deg,' + colors.map((c, i) => `${c} ${(i * 25).toFixed(0)}%`).join(',') + ')';
+
+  function swatchBar(colors) {
+    const bar = h('i', { class: 'sw-bar', 'aria-hidden': 'true' });
+    bar.style.setProperty('--g', gradient(colors));
+    return bar;
+  }
+
+  const fmtMs = (ms) => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${(Math.abs(ms) / 1000).toFixed(2).replace('.', ',')} s`;
+
+  function create(container, api) {
+    let editing = null; // { id, name, colors } pendant la création / modification d'un thème
+    let openState = false;
+    let opener = null;
+
+    const body = h('div', { class: 'pn-body' });
+    const closeBtn = h('button', { class: 'icon', type: 'button', 'aria-label': 'Fermer', title: 'Fermer ( Échap )', onclick: () => close() },
+      (() => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', 'M6 6l12 12M18 6L6 18'); s.append(p); return s; })());
+    container.append(h('header', { class: 'pn-head' }, h('h2', { id: 'pn-title', text: 'Personnaliser' }), closeBtn), body);
+    container.setAttribute('aria-labelledby', 'pn-title');
+
+    // ---- Sections ---------------------------------------------------------------
+
+    function section(title, ...kids) {
+      return h('section', { class: 'pn-sec' }, h('h3', { text: title }), ...kids);
+    }
+
+    function themeGrid(s) {
+      const IT = root.IrisTheme;
+      const list = IT.list();
+      const grid = h('div', { class: 'pn-grid', role: 'group', 'aria-label': 'Thèmes' });
+
+      const auto = h('button', { class: 'sw sw-auto', type: 'button', 'aria-pressed': String(s.themeId === 'auto' || !list.some((t) => t.id === s.themeId)),
+        title: 'Une ambiance différente à chaque morceau', onclick: () => { api.set({ themeId: 'auto' }); } },
+        swatchBar(list.slice(0, 6).map((t) => t.colors[1])), h('span', { text: 'Auto' }));
+      grid.append(auto);
+
+      for (const t of list) {
+        const on = s.themeId === t.id;
+        grid.append(h('button', { class: 'sw' + (t.custom ? ' is-custom' : ''), type: 'button', 'aria-pressed': String(on), title: t.name,
+          onclick: () => api.set({ themeId: t.id }) }, swatchBar(t.colors), h('span', { text: t.name })));
+      }
+      return grid;
+    }
+
+    function themeActions(s) {
+      const cur = (s.customThemes || []).find((t) => t.id === s.themeId);
+      const full = (s.customThemes || []).length >= MAX_CUSTOM;
+      return h('div', { class: 'pn-row' },
+        h('button', { class: 'pn-btn', type: 'button', disabled: full, onclick: () => startEdit(null), text: full ? 'Limite atteinte' : '+ Créer un thème' }),
+        cur && h('button', { class: 'pn-btn', type: 'button', onclick: () => startEdit(cur), text: 'Modifier' }),
+        cur && h('button', { class: 'pn-btn danger', type: 'button', onclick: () => removeTheme(cur.id), text: 'Supprimer' }));
+    }
+
+    function stepper(label, hint, getMs, setMs, step, min, max, extra) {
+      const out = h('output', { class: 'pn-val', 'aria-live': 'polite' });
+      const sync = () => { out.textContent = fmtMs(getMs()); };
+      const bump = (d) => { setMs(Math.max(min, Math.min(max, getMs() + d))); sync(); };
+      sync();
+      return h('div', { class: 'pn-field' },
+        h('div', { class: 'pn-lab' }, h('span', { text: label }), hint && h('small', { text: hint })),
+        h('div', { class: 'pn-step' },
+          h('button', { class: 'pn-sq', type: 'button', 'aria-label': `${label} : plus tard`, onclick: () => bump(-step), text: '−' }),
+          out,
+          h('button', { class: 'pn-sq', type: 'button', 'aria-label': `${label} : plus tôt`, onclick: () => bump(step), text: '+' }),
+          extra));
+    }
+
+    function render() {
+      if (editing) { renderEditor(); return; }
+      const s = api.get();
+      body.replaceChildren(
+        section('Thème', themeGrid(s), themeActions(s)),
+        section('Fond',
+          h('div', { class: 'pn-seg', role: 'group', 'aria-label': 'Fond animé' },
+            BACKDROPS.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(s.backdrop === id), onclick: () => api.set({ backdrop: id }), text: name })))),
+        section('Texte',
+          h('label', { class: 'pn-field' }, h('div', { class: 'pn-lab' }, h('span', { text: 'Police' })),
+            (() => {
+              const sel = h('select', { class: 'pn-select' }, FONTS.map(([id, name]) => h('option', { value: id, selected: s.font === id, text: name })));
+              sel.addEventListener('change', () => api.set({ font: sel.value }));
+              return sel;
+            })()),
+          h('label', { class: 'pn-field' }, h('div', { class: 'pn-lab' }, h('span', { text: 'Taille' }), h('small', { text: `${Math.round(s.textScale * 100)} %` })),
+            (() => {
+              const r = h('input', { class: 'pn-range', type: 'range', min: '70', max: '140', step: '5', value: String(Math.round(s.textScale * 100)) });
+              r.addEventListener('input', () => { r.previousSibling.lastChild.textContent = `${r.value} %`; });
+              r.addEventListener('change', () => api.set({ textScale: Number(r.value) / 100 }));
+              return r;
+            })())),
+        section('Synchronisation',
+          stepper('Latence audio', 'Bluetooth, AirPlay : le son arrive après la position', () => api.get().offsetMs, (ms) => api.set({ offsetMs: ms }), 50, -2000, 2000),
+          api.hasTrack() && stepper('Ce morceau', 'réglage mémorisé pour ce titre', () => api.trackOffset(), (ms) => api.setTrackOffset(ms), 50, -5000, 5000,
+            h('button', { class: 'pn-btn small', type: 'button', onclick: () => { api.setTrackOffset(0); render(); }, text: 'Remettre à 0' }))),
+        h('p', { class: 'pn-foot', text: 'Raccourcis : T ouvre ce panneau · M change de style · [ et ] règlent le décalage.' }));
+    }
+
+    // ---- Éditeur de thème ----------------------------------------------------------
+
+    function startEdit(theme) {
+      const IT = root.IrisTheme;
+      editing = theme
+        ? { id: theme.id, name: theme.name, colors: theme.colors.slice() }
+        : { id: null, name: 'Mon thème', colors: IT.random() };
+      render();
+      IT.preview(editing.colors);
+    }
+
+    function stopEdit(restore) {
+      editing = null;
+      if (restore) root.IrisTheme.select(api.get().themeId, false);
+      render();
+    }
+
+    function newId() {
+      return 'c-' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
+    }
+
+    function saveTheme() {
+      const s = api.get();
+      const id = editing.id || newId();
+      const entry = { id, name: (editing.name || '').trim() || 'Mon thème', colors: editing.colors.slice() };
+      const others = (s.customThemes || []).filter((t) => t.id !== id);
+      editing = null;
+      api.set({ customThemes: others.concat(entry), themeId: id });
+    }
+
+    function removeTheme(id) {
+      const s = api.get();
+      api.set({ customThemes: (s.customThemes || []).filter((t) => t.id !== id), themeId: s.themeId === id ? 'auto' : s.themeId });
+    }
+
+    function renderEditor() {
+      const IT = root.IrisTheme;
+      const inputs = [];
+      const sync = () => { IT.preview(editing.colors); preview.style.setProperty('--g', gradient(editing.colors)); };
+      const preview = h('i', { class: 'pn-preview', 'aria-hidden': 'true' });
+
+      const rows = COLOR_LABELS.map(([name, role], i) => {
+        const input = h('input', { type: 'color', value: editing.colors[i], 'aria-label': `${name} (${role})` });
+        input.addEventListener('input', () => { editing.colors[i] = input.value; sync(); });
+        inputs.push(input);
+        return h('label', { class: 'pn-color' }, input, h('span', {}, h('b', { text: name }), h('small', { text: role })));
+      });
+
+      const seed = h('input', { type: 'color', value: editing.colors[1], 'aria-label': 'Couleur de départ' });
+      seed.addEventListener('input', () => { editing.colors = IT.fromColor(seed.value); inputs.forEach((el, i) => { el.value = editing.colors[i]; }); sync(); });
+
+      const nameInput = h('input', { class: 'pn-text', type: 'text', maxlength: '24', value: editing.name, 'aria-label': 'Nom du thème' });
+      nameInput.addEventListener('input', () => { editing.name = nameInput.value; });
+
+      body.replaceChildren(
+        section(editing.id ? 'Modifier le thème' : 'Nouveau thème',
+          preview,
+          h('label', { class: 'pn-field' }, h('div', { class: 'pn-lab' }, h('span', { text: 'Nom' })), nameInput),
+          h('div', { class: 'pn-row' },
+            h('label', { class: 'pn-color seed' }, seed, h('span', {}, h('b', { text: 'À partir d’une couleur' }), h('small', { text: 'génère les cinq teintes' }))),
+            h('button', { class: 'pn-btn', type: 'button', text: 'Au hasard', onclick: () => { editing.colors = IT.random(); inputs.forEach((el, i) => { el.value = editing.colors[i]; }); seed.value = editing.colors[1]; sync(); } })),
+          h('div', { class: 'pn-colors' }, rows),
+          h('p', { class: 'pn-note', text: 'Le texte (Lumière) et les mots chantés (Brume) sont éclaircis automatiquement si besoin pour rester lisibles.' }),
+          h('div', { class: 'pn-row' },
+            h('button', { class: 'pn-btn primary', type: 'button', text: 'Enregistrer', onclick: saveTheme }),
+            h('button', { class: 'pn-btn', type: 'button', text: 'Annuler', onclick: () => stopEdit(true) }))));
+      preview.style.setProperty('--g', gradient(editing.colors));
+    }
+
+    // ---- Ouverture / fermeture ---------------------------------------------------------
+
+    function open(from) {
+      if (openState) return;
+      openState = true;
+      opener = from || null;
+      container.hidden = false;
+      document.body.classList.add('panel-open');
+      render();
+      closeBtn.focus({ preventScroll: true });
+    }
+
+    function close() {
+      if (!openState) return;
+      if (editing) stopEdit(true);
+      openState = false;
+      container.hidden = true;
+      document.body.classList.remove('panel-open');
+      if (opener) opener.focus({ preventScroll: true });
+    }
+
+    container.hidden = true;
+    return {
+      open, close,
+      toggle(from) { if (openState) close(); else open(from); },
+      isOpen: () => openState,
+      /** Réglages modifiés ailleurs (autre raccourci, autre fenêtre) : on redessine, sauf en pleine édition. */
+      refresh() { if (openState && !editing) render(); },
+    };
+  }
+
+  root.IrisPanel = { create };
+})(typeof self !== 'undefined' ? self : globalThis);

@@ -146,6 +146,7 @@ class NowPlayingPoller extends EventEmitter {
         // La position a été lue au milieu de l'appel : on rattrape le temps écoulé depuis.
         const latency = (Date.now() - startedAt) / 2000;
         if (playback.state === 'playing') playback.position += latency;
+        playback.latency = (Date.now() - startedAt) / 1000; // sert à pondérer le relevé (rapide = fiable)
         event = playback;
         this.emptyStreak = 0;
       } else {

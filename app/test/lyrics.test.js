@@ -119,3 +119,8 @@ test('find : une réponse 5xx lève une erreur', async () => {
   const client = createLyricsClient({ fetch: fakeFetch(() => 'error') });
   await assert.rejects(() => client.find(track), /503/);
 });
+
+test('pickBest écarte une version dont la durée diffère de plus de 8 s (horodatages décalés)', () => {
+  assert.equal(pickBest([{ id: 1, duration: 212, syncedLyrics: '[00:01.00]x' }], 200), null);
+  assert.equal(pickBest([{ id: 2, duration: 206, syncedLyrics: '[00:01.00]x' }], 200).id, 2);
+});

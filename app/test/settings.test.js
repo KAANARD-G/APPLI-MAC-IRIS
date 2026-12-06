@@ -38,3 +38,17 @@ test('un fichier de préférences corrompu retombe sur les valeurs par défaut',
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('thèmes perso, police, taille et réglages par morceau sont validés', () => {
+  const ok = { id: 'c-abc', name: ' Mon  thème ', colors: ['#112233', '#AABBCC', '#334455', '#445566', '#556677'] };
+  const s = sanitize({ customThemes: [ok, { ...ok, id: 'c-abc' }, { ...ok, id: 'a b' }, { ...ok, id: 'c-2', colors: ['rouge', '#fff', '#fff', '#fff', '#fff'] }], themeId: 'c-abc', font: 'mono', textScale: 1.2, backdrop: 'silk' });
+  assert.equal(s.customThemes.length, 1); // doublon, id invalide et couleur invalide écartés
+  assert.equal(s.customThemes[0].colors[1], '#aabbcc');
+  assert.equal(s.themeId, 'c-abc');
+  assert.deepEqual(sanitize({ themeId: '../x', font: 'Comic', textScale: 5, backdrop: 'x', customThemes: 'oui' }), {});
+  assert.equal(sanitize({ customThemes: Array.from({ length: 40 }, (_, i) => ({ ...ok, id: 'c-' + i })) }).customThemes.length, 24);
+  const t = sanitize({ trackOffsets: { a: 120.4, b: 0, c: 1e9, '': 5, d: 'x' } }).trackOffsets;
+  assert.deepEqual(t, { a: 120 });
+  assert.equal(sanitize(JSON.parse('{"trackOffsets":{"__proto__":{"x":1},"k":50}}')).trackOffsets.k, 50);
+  assert.equal(({}).x, undefined);
+});

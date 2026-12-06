@@ -8,7 +8,7 @@
   inset: 0;
   overflow: hidden;
   container-type: size;
-  font-family: var(--font-display);
+  font-family: var(--font-lyrics, var(--font-display));
   color: var(--text);
 }
 
@@ -23,7 +23,7 @@
   top: 50%;
   width: max-content;
   padding: 0.1em 0.06em;
-  font-size: min(calc(var(--h, 24) * 1cqmin), calc(var(--w, 24) * 1cqw));
+  font-size: calc(min(calc(var(--h, 24) * 1cqmin), calc(var(--w, 24) * 1cqw)) * var(--text-scale, 1));
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.035em;

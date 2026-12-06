@@ -77,7 +77,7 @@ function onPlayback(ev) {
     return;
   }
   idleStreak = 0;
-  last.playback ={ type: 'playback', state: ev.state, source: ev.source, position: ev.position, track: ev.track };
+  last.playback ={ type: 'playback', state: ev.state, source: ev.source, position: ev.position, latency: ev.latency, track: ev.track };
   send(last.playback);
 
   if (ev.track.key !== current.key) {
@@ -244,8 +244,8 @@ function registerIpc() {
 
   ipcMain.handle('iris:setSettings', (event, partial) => {
     if (!isTrusted(event)) return null;
-    if (partial && typeof partial === 'object' && 'alwaysOnTop' in partial) setPin(partial.alwaysOnTop);
-    if (partial && typeof partial === 'object' && 'style' in partial) setStyle(partial.style);
+    if (partial && typeof partial === 'object' && typeof partial.alwaysOnTop === 'boolean') setPin(partial.alwaysOnTop);
+    if (partial && typeof partial === 'object' && ['mots', 'lignes'].includes(partial.style)) setStyle(partial.style);
     return settings.update(partial);
   });
 

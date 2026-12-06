@@ -69,3 +69,16 @@ test('sungDuration reste dans des bornes raisonnables', () => {
   // dernière ligne : pas d'écart connu
   assert.ok(Number.isFinite(sungDuration('Fin', Infinity)));
 });
+
+test('songPace s’adapte au rythme du morceau (ballade lente / titre rapide)', () => {
+  const { songPace } = require('../../shared/lrc.js');
+  const build = (gap) => Array.from({ length: 10 }, (_, i) => ({ time: i * gap, text: 'Une ligne de vingt car.' })); // 23 caractères
+  const slow = songPace(build(6));
+  const fast = songPace(build(2.5));
+  assert.ok(slow > fast * 2, 'une ballade chante plus lentement qu’un titre rapide');
+  assert.ok(Math.abs(slow * 23 - 6 * 0.85) < 0.01);
+  assert.equal(songPace([{ time: 0, text: 'trop court' }]), null);
+  // avec ce rythme, la durée chantée suit l'écart réel, et jamais au-delà de 85 %
+  assert.ok(Math.abs(sungDuration('Une ligne de vingt car.', 6, slow) - 5.1) < 0.02);
+  assert.ok(sungDuration('x'.repeat(200), 2, slow) <= 1.7 + 1e-9);
+});

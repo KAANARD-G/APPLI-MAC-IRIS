@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
 
-  const { findActiveIndex, sungDuration } = root.IrisLrc;
+  const { findActiveIndex, sungDuration, songPace } = root.IrisLrc;
 
   const MIN_INTERLUDE = 2.6; // s — en dessous, une ligne vide n'affiche pas de points
   const GONE_MS = 900;
@@ -95,6 +95,7 @@
     /** entries : [{ time, text }] (texte vide = interlude). t : position courante en secondes. */
     setSynced(entries, t) {
       this.clear();
+      const pace = songPace(entries);
       const list = [];
       for (let i = 0; i < entries.length; i++) {
         const e = entries[i];
@@ -112,7 +113,7 @@
             acc += weights[k];
             return { text: w, from, to: acc / total };
           });
-          line.dur = sungDuration(e.text, gapLen);
+          line.dur = sungDuration(e.text, gapLen, pace);
         } else {
           line.dur = gapLen;
         }

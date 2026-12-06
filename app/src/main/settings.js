@@ -6,20 +6,69 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const STYLES = ['mots', 'lignes'];
-const DEFAULTS = { alwaysOnTop: false, offsetMs: 0, style: 'mots' };
+const BACKDROPS = ['auto', 'silk', 'aura'];
+const FONTS = ['defaut', 'systeme', 'arrondie', 'serif', 'mono'];
+const MAX_CUSTOM_THEMES = 24;
+const MAX_TRACK_OFFSETS = 300;
 
-const VALIDATORS = {
-  alwaysOnTop: (v) => typeof v === 'boolean',
-  offsetMs: (v) => Number.isFinite(v) && Math.abs(v) <= 10000,
-  style: (v) => STYLES.includes(v),
+const DEFAULTS = {
+  alwaysOnTop: false,
+  offsetMs: 0, // décalage global (latence audio : Bluetooth, enceintes…)
+  style: 'mots',
+  themeId: 'auto', // 'auto' = une ambiance différente à chaque morceau
+  customThemes: [],
+  backdrop: 'auto', // 'auto' = halos pour « mots », soie pour « lignes »
+  font: 'defaut',
+  textScale: 1,
+  trackOffsets: {}, // réglage fin mémorisé par morceau : { clé du morceau: ms }
+};
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const THEME_ID = /^[a-z0-9_-]{1,40}$/;
+const NONE = Symbol('invalide');
+
+const isNum = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+
+/** Chaque entrée renvoie la valeur nettoyée, ou NONE si elle est inutilisable. */
+const NORMALIZERS = {
+  alwaysOnTop: (v) => (typeof v === 'boolean' ? v : NONE),
+  offsetMs: (v) => (isNum(v, -10000, 10000) ? v : NONE),
+  style: (v) => (STYLES.includes(v) ? v : NONE),
+  backdrop: (v) => (BACKDROPS.includes(v) ? v : NONE),
+  font: (v) => (FONTS.includes(v) ? v : NONE),
+  textScale: (v) => (isNum(v, 0.7, 1.4) ? Math.round(v * 100) / 100 : NONE),
+  themeId: (v) => (typeof v === 'string' && THEME_ID.test(v) ? v : NONE),
+  customThemes(v) {
+    if (!Array.isArray(v)) return NONE;
+    const seen = new Set();
+    const out = [];
+    for (const t of v) {
+      if (out.length >= MAX_CUSTOM_THEMES) break;
+      if (!t || typeof t !== 'object' || typeof t.id !== 'string' || !THEME_ID.test(t.id) || seen.has(t.id)) continue;
+      if (!Array.isArray(t.colors) || t.colors.length !== 5 || !t.colors.every((c) => typeof c === 'string' && HEX.test(c))) continue;
+      const name = typeof t.name === 'string' ? t.name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24) : '';
+      seen.add(t.id);
+      out.push({ id: t.id, name: name || 'Mon thème', colors: t.colors.map((c) => c.toLowerCase()) });
+    }
+    return out;
+  },
+  trackOffsets(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return NONE;
+    const entries = Object.entries(v)
+      .filter(([k, ms]) => k.length > 0 && k.length <= 200 && isNum(ms, -10000, 10000) && ms !== 0)
+      .slice(-MAX_TRACK_OFFSETS);
+    return Object.fromEntries(entries.map(([k, ms]) => [k, Math.round(ms)]));
+  },
 };
 
 /** Ne garde que les clés connues et valides (les valeurs viennent du processus de rendu). */
 function sanitize(input) {
   const out = {};
   if (!input || typeof input !== 'object') return out;
-  for (const key of Object.keys(VALIDATORS)) {
-    if (key in input && VALIDATORS[key](input[key])) out[key] = input[key];
+  for (const key of Object.keys(NORMALIZERS)) {
+    if (!Object.prototype.hasOwnProperty.call(input, key)) continue;
+    const value = NORMALIZERS[key](input[key]);
+    if (value !== NONE) out[key] = value;
   }
   return out;
 }
@@ -49,4 +98,4 @@ function createSettings(dir) {
   };
 }
 
-module.exports = { createSettings, sanitize, DEFAULTS, STYLES };
+module.exports = { createSettings, sanitize, DEFAULTS, STYLES, BACKDROPS, FONTS, MAX_CUSTOM_THEMES, MAX_TRACK_OFFSETS };

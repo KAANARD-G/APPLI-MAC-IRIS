@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="shared/lyrics-view.css">
   <link rel="stylesheet" href="shared/kinetic-view.css">
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="panel.css">
 </head>
 <body data-view="stage" data-stage="idle">
   <div class="app">
@@ -36,6 +37,9 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>
           </button>
         </div>
+        <button class="icon pill" id="theme-btn" type="button" title="Personnaliser ( T )" aria-label="Personnaliser" aria-expanded="false" aria-controls="panel">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 2-2 0-1.6-1.4-1.6-1.4-3 0-1.1.9-2 2-2H17a4 4 0 0 0 4-4c0-3.9-4-7-9-7Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg>
+        </button>
         <button class="icon pill" id="pin" type="button" title="Toujours au premier plan" aria-pressed="false" aria-label="Toujours au premier plan">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Zm3 11v7"/></svg>
         </button>
@@ -56,6 +60,8 @@
 
     <div class="progress" aria-hidden="true"><i id="progress"></i></div>
 
+    <aside class="panel" id="panel" role="dialog" aria-label="Personnaliser" hidden></aside>
+
     <div class="update" id="update" role="status" hidden>
       <span class="update-text" id="update-text"></span>
       <i class="update-bar" id="update-bar" hidden><b></b></i>
@@ -64,11 +70,13 @@
   </div>
 
   <script src="shared/lrc.js"></script>
+  <script src="shared/clock.js"></script>
   <script src="shared/backdrop.js"></script>
   <script src="shared/theme.js"></script>
   <script src="shared/lyrics-view.js"></script>
   <script src="shared/kinetic-view.js"></script>
   <script src="shared/demo.js"></script>
+  <script src="panel.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

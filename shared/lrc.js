@@ -85,11 +85,31 @@
    * Durée estimée pendant laquelle une ligne est "chantée" (sert à animer le
    * remplissage mot à mot, le format LRC n'ayant qu'un horodatage par ligne).
    */
-  function sungDuration(text, gap) {
-    const want = 0.45 + String(text || '').length * 0.085;
+  function sungDuration(text, gap, pace) {
+    const len = String(text || '').length;
+    const want = pace > 0 ? len * pace : 0.45 + len * 0.085;
     const cap = Number.isFinite(gap) ? gap * 0.85 : want;
     return Math.max(0.6, Math.min(want, cap));
   }
 
-  return { parseLrc, findActiveIndex, sungDuration };
+  /**
+   * Rythme de chant du morceau (secondes par caractère), déduit de ses propres paroles : sur les vers
+   * qui s'enchaînent, une ligne occupe environ 85 % de l'écart avec la suivante. Une ballade lente et un
+   * rap rapide donnent ainsi des vitesses de mot à mot différentes. null si on manque de données.
+   */
+  function songPace(entries) {
+    const samples = [];
+    for (let i = 0; i < entries.length - 1; i++) {
+      const e = entries[i];
+      const gap = entries[i + 1].time - e.time;
+      const len = e.text ? e.text.length : 0;
+      if (len >= 8 && gap > 0.5 && gap <= 8) samples.push((gap * 0.85) / len);
+    }
+    if (samples.length < 4) return null;
+    samples.sort((a, b) => a - b);
+    const median = samples[samples.length >> 1];
+    return Math.min(0.35, Math.max(0.04, median));
+  }
+
+  return { parseLrc, findActiveIndex, sungDuration, songPace };
 });

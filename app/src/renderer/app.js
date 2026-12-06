@@ -17,7 +17,7 @@
   for (const v of [lineView, wordView]) v.onActive = () => IrisBackdrop.pulse(0.45); // le fond « bat » à chaque ligne
   const els = {
     now: $('#now'), cover: $('#cover'), title: $('#title'), artist: $('#artist'), chip: $('#chip'),
-    offset: $('#offset'), pin: $('#pin'), progress: $('#progress'),
+    offset: $('#offset'), pin: $('#pin'), themeBtn: $('#theme-btn'), panel: $('#panel'), progress: $('#progress'),
     stageTitle: $('#stage-title'), stageText: $('#stage-text'), stageAction: $('#stage-action'),
     update: $('#update'), updateText: $('#update-text'), updateBar: $('#update-bar'), updateBtn: $('#update-btn'),
   };
@@ -25,19 +25,16 @@
   const APP_NAMES = { Spotify: 'Spotify', Music: 'Musique' };
   const OFFSET_STEP = 100; // ms
   const HIDE_UI_AFTER = 3200; // ms
-  const SKEW_TAU = 0.8;       // s — durée de résorption d'un petit écart de position
-  const SEEK_THRESHOLD = 0.45; // s — au-delà, on recale d'un coup (saut dans le morceau)
+  const LEAD = 0.12;          // s — on affiche une ligne un poil avant son horodatage (temps de lecture + latence d'affichage)
+  const clock = new IrisClock.PlaybackClock();
 
   const state = {
     platform: '',
     playing: false,
-    position: 0,      // position (s) connue à l'instant `positionAt`
-    positionAt: 0,    // performance.now() correspondant
-    skew: 0,          // écart (s) encore à résorber en douceur, voir acceptPosition
     track: null,
     lyrics: 'idle',   // idle | loading | synced | plain | none | instrumental | error | ad
     denied: [],
-    offsetMs: 0,
+    settings: { offsetMs: 0, themeId: 'auto', customThemes: [], backdrop: 'auto', font: 'defaut', textScale: 1, trackOffsets: {} },
     pin: false,
     demo: null,       // { startedAt } pendant l'aperçu
     style: 'mots',    // 'mots' | 'lignes' (préférence)
@@ -49,27 +46,17 @@
 
   function currentPosition(now = performance.now()) {
     if (state.demo) return ((now - state.demo.startedAt) / 1000) % IrisDemo.track.duration;
-    if (!state.playing) return state.position;
-    const dt = (now - state.positionAt) / 1000;
-    // L'écart avec le dernier relevé s'estompe progressivement (pas de saut visible).
-    return state.position + dt + (state.skew ? state.skew * Math.exp(-dt / SKEW_TAU) : 0);
+    return clock.position(now / 1000);
   }
 
-  function acceptPosition(position, playing, trackChanged) {
-    const now = performance.now();
-    const estimate = currentPosition(now);
-    // Petits écarts : l'affichage continue sans à-coup depuis `estimate` et rejoint la vraie position
-    // en ~1 s (avant : un saut de 30 % à chaque relevé, visible comme un léger arrêt).
-    // Grands écarts (saut, nouvelle piste, pause) : on recale d'un coup.
-    state.position = position;
-    if (trackChanged || !state.playing || !playing || Math.abs(position - estimate) > SEEK_THRESHOLD) {
-      state.skew = 0;
-    } else {
-      state.skew = estimate - position;
-    }
-    state.positionAt = now;
+  function acceptPosition(position, playing, trackChanged, latency) {
+    clock.accept(position, playing, { now: performance.now() / 1000, rtt: latency, reset: trackChanged });
     state.playing = playing;
   }
+
+  // Décalage appliqué aux paroles : latence audio globale + réglage fin de ce morceau + petite avance.
+  const trackOffset = () => (state.track && state.settings.trackOffsets[state.track.key]) || 0;
+  const shift = () => (state.settings.offsetMs + trackOffset()) / 1000 + (state.demo ? 0 : LEAD);
 
   // ---- Écrans d'information ----------------------------------------------
 
@@ -171,8 +158,9 @@
     setHidden(els.chip, !chip);
 
     // Réglages
-    const seconds = (state.offsetMs / 1000).toFixed(1).replace('.', ',');
-    setText(els.offset, `${state.offsetMs > 0 ? '+' : state.offsetMs < 0 ? '−' : ''}${seconds.replace('-', '')} s`);
+    const adj = trackOffset();
+    const seconds = (Math.abs(adj) / 1000).toFixed(1).replace('.', ',');
+    setText(els.offset, `${adj > 0 ? '+' : adj < 0 ? '−' : ''}${seconds} s`);
     els.pin.setAttribute('aria-pressed', String(state.pin));
 
     ensureLoop();
@@ -186,7 +174,7 @@
     rafId = 0;
     const now = performance.now();
     const pos = currentPosition(now);
-    view.update(pos + state.offsetMs / 1000);
+    view.update(pos + shift());
 
     const track = state.demo ? IrisDemo.track : state.track;
     const duration = track && track.duration ? track.duration : 0;
@@ -218,7 +206,7 @@
     const changed = !state.track || state.track.key !== ev.track.key;
     state.denied = [];
     state.track = ev.track;
-    acceptPosition(ev.position, ev.state === 'playing', changed);
+    acceptPosition(ev.position, ev.state === 'playing', changed, ev.latency);
 
     if (changed) {
       IrisTheme.forTrack(ev.track.key); // nouvelle ambiance de couleurs à chaque morceau
@@ -257,28 +245,64 @@
     (style === 'lignes' ? wordView : lineView).clear();
     view = style === 'lignes' ? lineView : wordView;
     document.body.dataset.style = style;
-    IrisBackdrop.setKind(style === 'lignes' ? 'silk' : 'aura'); // soie nacrée pour les lignes, halos pour les mots
+    applyBackdrop(); // « auto » : soie nacrée pour les lignes, halos pour les mots
     return true;
   }
 
   /** Remet les paroles courantes dans l'affichage actif (changement de style, nouvelles paroles). */
   function applyLyrics() {
     switchView(effectiveStyle());
-    const t = currentPosition() + state.offsetMs / 1000;
+    const t = currentPosition() + shift();
     if (state.demo) view.setSynced(IrisLrc.parseLrc(IrisDemo.lrc), t);
     else if (state.lines) view.setSynced(state.lines, t);
     else if (state.text) lineView.setPlain(state.text);
     else clearViews();
   }
 
-  function onSettings(s) {
-    state.offsetMs = s.offsetMs || 0;
-    state.pin = !!s.alwaysOnTop;
+  function applyBackdrop() {
+    const pick = state.settings.backdrop;
+    IrisBackdrop.setKind(pick === 'auto' ? (viewStyle === 'lignes' ? 'silk' : 'aura') : pick);
+  }
+
+  const FONT_STACKS = {
+    defaut: '',
+    systeme: '-apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif',
+    arrondie: 'ui-rounded, "SF Pro Rounded", system-ui, sans-serif',
+    serif: 'ui-serif, "New York", Georgia, serif',
+    mono: 'ui-monospace, "SF Mono", Menlo, monospace',
+  };
+
+  /** Applique les réglages reçus (ou modifiés ici) : thème, fond, police, taille, style, épingle. */
+  function onSettings(s, { silent = false } = {}) {
+    const prev = state.settings;
+    state.settings = { ...prev, ...s, trackOffsets: s.trackOffsets || prev.trackOffsets || {} };
+    if ('alwaysOnTop' in s) state.pin = !!s.alwaysOnTop;
+
+    const root = document.documentElement.style;
+    root.setProperty('--text-scale', String(state.settings.textScale));
+    if (FONT_STACKS[state.settings.font]) root.setProperty('--font-lyrics', FONT_STACKS[state.settings.font]);
+    else root.removeProperty('--font-lyrics');
+
+    IrisTheme.setCustom(state.settings.customThemes);
+    if (state.settings.themeId !== prev.themeId || JSON.stringify(state.settings.customThemes) !== JSON.stringify(prev.customThemes) || !themeReady) {
+      IrisTheme.select(state.settings.themeId, themeReady && !silent);
+      themeReady = true;
+    }
+    applyBackdrop();
+
     if (s.style && s.style !== state.style) {
       state.style = s.style;
       applyLyrics();
     }
+    panel.refresh();
     render();
+  }
+  let themeReady = false;
+
+  /** Change un réglage : appliqué tout de suite ici, puis enregistré par le processus principal. */
+  function updateSettings(partial) {
+    onSettings(partial);
+    window.iris.setSettings(partial);
   }
 
   // ---- Mise à jour de l'app ---------------------------------------------------
@@ -336,11 +360,31 @@
 
   // ---- Interactions ---------------------------------------------------------
 
-  function changeOffset(deltaMs) {
-    state.offsetMs = Math.max(-5000, Math.min(5000, state.offsetMs + deltaMs));
-    window.iris.setSettings({ offsetMs: state.offsetMs });
-    render();
+  function setTrackOffset(ms) {
+    if (!state.track) return;
+    const key = state.track.key;
+    const next = { ...state.settings.trackOffsets };
+    delete next[key]; // on le remet en dernier : les plus récents sont gardés si la liste est pleine
+    if (ms) next[key] = Math.max(-5000, Math.min(5000, Math.round(ms)));
+    updateSettings({ trackOffsets: next });
   }
+
+  function changeOffset(deltaMs) {
+    setTrackOffset(trackOffset() + deltaMs);
+  }
+
+  const panel = IrisPanel.create(els.panel, {
+    get: () => state.settings,
+    set: updateSettings,
+    hasTrack: () => !!state.track && !state.demo,
+    trackOffset,
+    setTrackOffset,
+  });
+  const togglePanel = () => {
+    panel.toggle(els.themeBtn);
+    els.themeBtn.setAttribute('aria-expanded', String(panel.isOpen()));
+  };
+  els.themeBtn.addEventListener('click', togglePanel);
 
   $('#offset-minus').addEventListener('click', () => changeOffset(-OFFSET_STEP));
   $('#offset-plus').addEventListener('click', () => changeOffset(OFFSET_STEP));
@@ -349,9 +393,12 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return; // on tape dans un champ du panneau
     if (e.key === 'm' || e.key === 'M') window.iris.setSettings({ style: state.style === 'mots' ? 'lignes' : 'mots' });
     else if (e.key === '[') changeOffset(-OFFSET_STEP);
     else if (e.key === ']') changeOffset(OFFSET_STEP);
+    else if (e.key === 't' || e.key === 'T') togglePanel();
+    else if (e.key === 'Escape' && panel.isOpen()) togglePanel();
     else if (e.key === 'Escape' && state.demo) stopDemo();
   });
 
@@ -381,7 +428,7 @@
     if (!info) return;
     state.platform = info.platform;
     document.body.dataset.platform = info.platform === 'darwin' ? 'mac' : 'other';
-    onSettings(info.settings);
+    onSettings(info.settings, { silent: true });
     if (info.demo) startDemo();
     else render();
   });

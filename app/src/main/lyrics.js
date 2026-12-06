@@ -41,7 +41,9 @@ function pickBest(results, duration) {
     else if (r.plainLyrics) score += 40;
     if (duration && Number.isFinite(r.duration)) {
       const diff = Math.abs(r.duration - duration);
-      if (diff > 20) continue; // probablement une autre version du morceau
+      // Une version qui dure plus de quelques secondes d'écart (intro rallongée, édition radio…) a ses
+      // horodatages décalés : mieux vaut l'ignorer que d'afficher des paroles en retard.
+      if (diff > 8) continue;
       score += diff <= 2 ? 40 : diff <= 6 ? 15 : -diff;
     }
     if (score > bestScore) {

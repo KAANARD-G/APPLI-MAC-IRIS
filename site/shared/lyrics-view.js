@@ -10,7 +10,7 @@
 (function (root) {
   'use strict';
 
-  const { findActiveIndex, sungDuration } = root.IrisLrc;
+  const { findActiveIndex, sungDuration, songPace } = root.IrisLrc;
 
   // Couples de couleurs (variables CSS de la palette) qui alternent d'une ligne à l'autre.
   // Ce sont des références, pas des valeurs : le remplissage suit le thème en direct (IrisTheme).
@@ -109,6 +109,7 @@
     /** entries : [{ time, text }] (texte vide = interlude). t : position courante en secondes. */
     setSynced(entries, t) {
       this.clear();
+      const pace = songPace(entries);
 
       const list = [];
       for (let i = 0; i < entries.length; i++) {
@@ -157,7 +158,7 @@
             p.appendChild(span);
             if (k < words.length - 1) p.appendChild(document.createTextNode(' '));
           });
-          line.dur = sungDuration(e.text, e.gapLen);
+          line.dur = sungDuration(e.text, e.gapLen, pace);
         }
 
         this.track.appendChild(p);

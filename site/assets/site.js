@@ -33,13 +33,38 @@
       raf = 0;
       const pos = ((now - t0) / 1000) % total;
       // À chaque tour de la démo, comme pour un nouveau morceau : nouvelles couleurs.
-      if (pos < prevPos && window.IrisTheme) IrisTheme.next();
+      if (pos < prevPos && window.IrisTheme && IrisTheme.isAuto()) IrisTheme.next();
       prevPos = pos;
       paint(pos);
       if (visible) raf = requestAnimationFrame(frame);
     };
 
     view.setSynced(lines, 0);
+
+    // Sélecteur de thème : mêmes thèmes intégrés que l'app.
+    const bar = document.getElementById('demo-themes');
+    if (bar && window.IrisTheme) {
+      const mk = (id, label, colors) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'dt';
+        b.title = label;
+        b.setAttribute('aria-label', label);
+        const g = colors.map((c, i) => `${c} ${i * 25}%`).join(',');
+        b.style.setProperty('--g', `linear-gradient(100deg,${g})`);
+        b.addEventListener('click', () => {
+          IrisTheme.select(id, true);
+          for (const o of bar.children) o.setAttribute('aria-pressed', String(o === b));
+        });
+        return b;
+      };
+      const all = IrisTheme.list();
+      bar.append(mk('auto', 'Auto : change à chaque tour', all.slice(0, 6).map((t) => t.colors[1])));
+      for (const t of all) bar.append(mk(t.id, t.name, t.colors));
+      bar.firstChild.setAttribute('aria-pressed', 'true');
+      bar.hidden = false;
+      document.getElementById('demo-hint').hidden = false;
+    }
 
     if (reduceMotion) {
       // Pas d'animation : une image fixe bien choisie (ligne du refrain à moitié chantée).

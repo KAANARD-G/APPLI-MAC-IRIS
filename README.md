@@ -43,6 +43,29 @@ Deux mises en page des paroles, au choix (menu **Affichage**, ou touche `M`, ou 
 
 À chaque nouveau morceau, les couleurs changent ([`theme.js`](shared/theme.js)).
 
+## Personnaliser
+
+Bouton palette en haut à droite (ou touche `T`) :
+
+- **Thèmes** : 9 thèmes intégrés (Indigo, Orchidée, Cerise, Cobalt, Lagon, Jade, Ambre, Menthe, Graphite) et « Auto »,
+  qui change d'ambiance à chaque morceau. Tu peux créer tes propres thèmes (cinq couleurs libres, ou une seule couleur
+  dont Iris déduit les autres, ou « Au hasard »), les modifier et les supprimer. Le texte et les mots chantés sont
+  éclaircis automatiquement si une couleur choisie les rendait illisibles.
+- **Fond** (Auto / Halos / Soie), **police** (Bricolage, Système, Arrondie, Serif, Mono) et **taille du texte** (70 à 140 %).
+- **Synchronisation** : latence audio globale (Bluetooth, AirPlay) et réglage fin **mémorisé par morceau** (boutons − / +
+  de la barre du haut, ou touches `[` / `]`).
+
+Les réglages sont enregistrés dans `settings.json` (dossier de données de l'app) et validés au chargement.
+
+## Précision de la synchronisation
+
+Spotify et Musique ne donnent la position qu'environ une fois par seconde. Iris avance avec sa propre horloge entre deux
+relevés (`shared/clock.js`), lisse les relevés en faisant plus confiance aux plus rapides, recale d'un coup en cas de saut
+ou de pause, et affiche chaque ligne 120 ms avant son horodatage (temps de lecture). Le rythme des mots d'une ligne est
+déduit du rythme de la chanson elle-même. Une version LRCLIB dont la durée diffère de plus de 8 s de celle du morceau est
+écartée (ses horodatages seraient décalés). `npm test` simule 3 minutes de lecture bruitée : écart moyen de l'horloge
+≈ 17 ms, changements de ligne à l'horodatage à ±100 ms.
+
 ## Développer
 
 Prérequis : Node.js 22+. L'app elle-même ne se lance en vrai que sur macOS.

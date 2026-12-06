@@ -246,3 +246,23 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
   html { scroll-behavior: auto; }
   .btn, .card { transition: none; }
 }
+
+
+/* ---- Sélecteur de thème de la démo ---------------------------------------------------- */
+
+.demo-themes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+.demo-themes[hidden], .demo-hint[hidden] { display: none; }
+.dt {
+  width: 44px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: var(--g);
+  cursor: pointer;
+  transition: transform 0.25s var(--ease-out), border-color 0.2s;
+}
+.dt:hover { transform: translateY(-2px); }
+.dt[aria-pressed="true"] { border-color: var(--frost); }
+.dt:focus-visible { outline: 2px solid var(--steel); outline-offset: 3px; }
+.demo-hint { margin: 12px 0 0; text-align: center; font-size: 14px; color: var(--text-dim); }
