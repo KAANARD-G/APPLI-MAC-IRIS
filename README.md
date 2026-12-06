@@ -60,6 +60,10 @@ Bouton palette en haut à droite (ou touche `T`) :
 - **Caler en un geste** (touche `C`) : appuie quand tu entends une ligne commencer, Iris règle le décalage du morceau.
 - **Autre version des paroles** : passe à une autre version si celle-ci est décalée.
 - **Partager un thème** : code `iris1:…` à copier / coller, pour échanger ses thèmes.
+- **Mode étudiant** (touche `F`) : minuteur Pomodoro (travail / pause / séries, réglables), pastille en haut, notification
+  à chaque changement de phase, paroles discrètes pendant le travail. Optionnel : le mode Concentration s'active via deux
+  Raccourcis à créer une fois dans l'app Raccourcis (« Iris Concentration On » / « Iris Concentration Off »), car macOS
+  ne permet pas à une app de l'activer seule.
 - **Barre de menus** (macOS) : « ♪ titre — artiste » avec un menu rapide (style, thème, premier plan).
 
 Les réglages sont enregistrés dans `settings.json` (dossier de données de l'app) et validés au chargement.

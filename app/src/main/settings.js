@@ -22,6 +22,11 @@ const DEFAULTS = {
   font: 'defaut',
   marker: 'off',
   textScale: 1,
+  focusWork: 25, // mode étudiant : minutes de travail, de pause, nombre de séries
+  focusBreak: 5,
+  focusRounds: 4,
+  focusDim: true, // paroles discrètes pendant le travail
+  focusDnd: false, // active le mode Concentration (via un Raccourci) pendant le travail
   trackOffsets: {}, // réglage fin mémorisé par morceau : { clé du morceau: ms }
 };
 
@@ -39,6 +44,11 @@ const NORMALIZERS = {
   backdrop: (v) => (BACKDROPS.includes(v) ? v : NONE),
   font: (v) => (FONTS.includes(v) ? v : NONE),
   marker: (v) => (MARKERS.includes(v) ? v : NONE),
+  focusWork: (v) => (Number.isInteger(v) && v >= 1 && v <= 120 ? v : NONE),
+  focusBreak: (v) => (Number.isInteger(v) && v >= 1 && v <= 60 ? v : NONE),
+  focusRounds: (v) => (Number.isInteger(v) && v >= 1 && v <= 12 ? v : NONE),
+  focusDim: (v) => (typeof v === 'boolean' ? v : NONE),
+  focusDnd: (v) => (typeof v === 'boolean' ? v : NONE),
   textScale: (v) => (isNum(v, 0.7, 1.4) ? Math.round(v * 100) / 100 : NONE),
   themeId: (v) => (typeof v === 'string' && THEME_ID.test(v) ? v : NONE),
   customThemes(v) {

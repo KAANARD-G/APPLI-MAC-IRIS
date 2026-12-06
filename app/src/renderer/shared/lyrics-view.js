@@ -150,6 +150,8 @@
             span.style.setProperty('--k', weight.toFixed(3));
             span.style.setProperty('--wr', rnd(seed, 'wr' + k).toFixed(3));
             span.style.setProperty('--wy', rnd(seed, 'wy' + k).toFixed(3));
+            // le « pop » ne doit pas faire déborder un mot sur ses voisins : plus le mot est long, moins il gonfle
+            span.style.setProperty('--wpop', (0.3 / Math.max(3, w.length)).toFixed(3));
             const t = words.length > 1 ? k / (words.length - 1) : 0;
             span.style.setProperty('--c', 'color-mix(in oklab, var(' + pair[0] + ') ' + Math.round((1 - t) * 100) + '%, var(' + pair[1] + '))');
             const from = acc / total;

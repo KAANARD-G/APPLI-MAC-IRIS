@@ -137,6 +137,64 @@
       return box;
     }
 
+    // ---- Mode étudiant ----------------------------------------------------------------------------
+
+    let focusEls = null; // éléments mis à jour chaque seconde sans redessiner le panneau
+
+    function toggle(label, key, s, hint) {
+      const on = !!s[key];
+      const b = h('button', { class: 'pn-toggle', type: 'button', role: 'switch', 'aria-checked': String(on), onclick: () => api.set({ [key]: !on }) },
+        h('span', {}, label, hint && h('small', { text: hint })), h('i', { 'aria-hidden': 'true' }));
+      return b;
+    }
+
+    function numStepper(label, key, s, min, max, step, unit) {
+      const out = h('output', { class: 'pn-val' });
+      const sync = () => { out.textContent = `${api.get()[key]} ${unit}`; };
+      const bump = (d) => { api.set({ [key]: Math.max(min, Math.min(max, api.get()[key] + d)) }); sync(); };
+      sync();
+      return h('div', { class: 'pn-field' },
+        h('div', { class: 'pn-lab' }, h('span', { text: label })),
+        h('div', { class: 'pn-step' },
+          h('button', { class: 'pn-sq', type: 'button', 'aria-label': `${label} : moins`, onclick: () => bump(-step), text: '−' }), out,
+          h('button', { class: 'pn-sq', type: 'button', 'aria-label': `${label} : plus`, onclick: () => bump(step), text: '+' })));
+    }
+
+    function studySection(s) {
+      const f = api.focus.state();
+      const active = f.phase === 'work' || f.phase === 'break';
+      const status = h('p', { class: 'pn-status' });
+      const label = h('small');
+      status.append(label);
+      focusEls = { status, label };
+      updateFocus(f);
+      const IFOC = root.IrisFocus;
+      const buttons = active
+        ? [h('button', { class: 'pn-btn primary', type: 'button', onclick: () => (f.running ? api.focus.pause() : api.focus.resume()), text: f.running ? 'Pause' : 'Reprendre' }),
+           h('button', { class: 'pn-btn', type: 'button', onclick: () => api.focus.stop(), text: 'Arrêter' })]
+        : [h('button', { class: 'pn-btn primary', type: 'button', onclick: () => api.focus.start(), text: f.phase === 'done' ? 'Nouvelle séance (F)' : 'Démarrer une séance (F)' })];
+      return section('Étudiant',
+        active || f.phase === 'done' ? status : null,
+        h('div', { class: 'pn-row' }, ...buttons),
+        numStepper('Travail', 'focusWork', s, 1, 120, 5, 'min'),
+        numStepper('Pause', 'focusBreak', s, 1, 60, 1, 'min'),
+        numStepper('Séries', 'focusRounds', s, 1, 12, 1, ''),
+        toggle('Paroles discrètes pendant le travail', 'focusDim', s),
+        toggle('Activer le mode Concentration', 'focusDnd', s),
+        s.focusDnd && h('details', { class: 'pn-details', open: true },
+          h('summary', { text: 'Comment bloquer les notifications' }),
+          h('p', { class: 'pn-help' }, 'macOS ne laisse pas une app activer Concentration seule. Crée une fois deux Raccourcis dans l’app ',
+            h('b', { text: 'Raccourcis' }), ' : ', h('b', { text: 'Iris Concentration On' }), ' (action « Activer Concentration », ex. Ne pas déranger) et ',
+            h('b', { text: 'Iris Concentration Off' }), ' (« Désactiver Concentration »). Iris les lance au début du travail et à chaque pause.'),
+          h('div', { class: 'pn-row' }, h('button', { class: 'pn-btn small', type: 'button', onclick: () => api.focus.openShortcuts(), text: 'Ouvrir Raccourcis' }))));
+    }
+
+    function updateFocus(f) {
+      if (!focusEls || !root.IrisFocus) return;
+      focusEls.status.firstChild.nodeType === 3 ? (focusEls.status.firstChild.nodeValue = root.IrisFocus.format(f.remaining)) : focusEls.status.prepend(root.IrisFocus.format(f.remaining));
+      focusEls.label.textContent = f.phase === 'work' ? `Travail ${f.round}/${f.rounds}` : f.phase === 'break' ? 'Pause' : f.phase === 'done' ? 'Séance terminée' : '';
+    }
+
     function stepper(label, hint, getMs, setMs, step, min, max, extra) {
       const out = h('output', { class: 'pn-val', 'aria-live': 'polite' });
       const sync = () => { out.textContent = fmtMs(getMs()); };
@@ -156,6 +214,7 @@
       const s = api.get();
       body.replaceChildren(
         section('Thème', themeGrid(s), themeActions(s), shareBox(s)),
+        studySection(s),
         section('Fond',
           h('div', { class: 'pn-seg', role: 'group', 'aria-label': 'Fond animé' },
             BACKDROPS.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(s.backdrop === id), onclick: () => api.set({ backdrop: id }), text: name })))),
@@ -284,6 +343,8 @@
       isOpen: () => openState,
       /** Réglages modifiés ailleurs (autre raccourci, autre fenêtre) : on redessine, sauf en pleine édition. */
       refresh() { if (openState && !editing) render(); },
+      /** Met à jour seulement le compte à rebours affiché dans le panneau (appelé chaque demi-seconde). */
+      updateFocus(f) { if (openState && !editing) updateFocus(f); },
     };
   }
 

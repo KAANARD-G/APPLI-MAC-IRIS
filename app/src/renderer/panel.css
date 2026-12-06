@@ -141,6 +141,7 @@
 body.panel-open .tools { opacity: 1; }
 body.panel-open .topbar { right: min(360px, 100%); }
 body.panel-open .main { right: min(360px, 100%); }
+body.panel-open .focus { left: calc((100% - 360px) / 2); }
 
 @media (prefers-reduced-motion: reduce) {
   .panel { animation: none; }
@@ -169,3 +170,57 @@ body.panel-open .main { right: min(360px, 100%); }
 .pn-details { margin-top: 14px; }
 .pn-details summary { cursor: pointer; font: 600 12.5px var(--font-ui); color: var(--text-dim); }
 .sw-cover .sw-bar { background: var(--g, linear-gradient(100deg, #b04, #fa0, #3a8)); }
+
+/* ---- Minuteur d'étude ------------------------------------------------------------------ */
+
+.focus {
+  position: absolute;
+  z-index: 5;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 10px;
+  padding: 7px 18px 11px;
+  border: 0;
+  border-radius: 99px;
+  color: var(--text);
+  background: color-mix(in oklab, var(--ink-1) 70%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: inset 0 0 0 1px var(--ink-line);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background-color 0.3s, opacity 0.3s;
+}
+.focus[hidden] { display: none; }
+.focus:focus-visible { outline: 2px solid var(--steel); outline-offset: 3px; }
+.focus-time { font: 800 22px/1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.focus-label { font: 600 12px var(--font-ui); color: var(--text-dim); }
+.focus-bar { position: absolute; left: 18px; right: 18px; bottom: 5px; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.focus-bar b { display: block; height: 100%; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); background: var(--accent); }
+.focus[data-phase="break"] .focus-bar b { background: #7fe3a0; }
+.focus[data-paused] { opacity: 0.7; }
+.focus[data-paused] .focus-label::after { content: " · en pause"; }
+
+/* Paroles discrètes pendant le travail */
+body[data-focus="work"][data-dim]:not([data-view="stage"]) #kinetic,
+body[data-focus="work"][data-dim]:not([data-view="stage"]) #lyrics { opacity: 0.32; }
+
+.pn-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; margin-top: 10px; padding: 9px 12px;
+  border: 0; border-radius: 12px; text-align: left;
+  font: 500 13px var(--font-ui); color: var(--text); background: rgba(255, 255, 255, 0.06); cursor: pointer;
+}
+.pn-toggle i { flex: none; width: 34px; height: 20px; border-radius: 99px; background: rgba(255, 255, 255, 0.18); position: relative; transition: background-color 0.2s; }
+.pn-toggle i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: translate 0.25s var(--ease-spring); }
+.pn-toggle[aria-checked="true"] i { background: var(--steel); }
+.pn-toggle[aria-checked="true"] i::after { translate: 14px 0; }
+.pn-toggle:focus-visible { outline: 2px solid var(--steel); outline-offset: 2px; }
+.pn-help { margin: 8px 0 0; font: 400 12px/1.5 var(--font-ui); color: var(--text-dim); user-select: text; }
+.pn-help b { color: var(--text); }
+.pn-status { margin: 0 0 10px; font: 700 26px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.pn-status small { margin-left: 8px; font: 500 12px var(--font-ui); color: var(--text-dim); }

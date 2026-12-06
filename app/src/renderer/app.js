@@ -17,7 +17,8 @@
   for (const v of [lineView, wordView]) v.onActive = () => IrisBackdrop.pulse(0.45); // le fond « bat » à chaque ligne
   const els = {
     now: $('#now'), cover: $('#cover'), title: $('#title'), artist: $('#artist'), chip: $('#chip'),
-    offset: $('#offset'), pin: $('#pin'), themeBtn: $('#theme-btn'), panel: $('#panel'), toast: $('#toast'), progress: $('#progress'),
+    offset: $('#offset'), pin: $('#pin'), themeBtn: $('#theme-btn'), panel: $('#panel'), toast: $('#toast'),
+    focus: $('#focus'), focusTime: $('#focus-time'), focusLabel: $('#focus-label'), focusBar: $('#focus-bar'), progress: $('#progress'),
     stageTitle: $('#stage-title'), stageText: $('#stage-text'), stageAction: $('#stage-action'),
     update: $('#update'), updateText: $('#update-text'), updateBar: $('#update-bar'), updateBtn: $('#update-btn'),
   };
@@ -38,7 +39,7 @@
     version: null,    // { version, versions } : version des paroles affichée
     lyrics: 'idle',   // idle | loading | synced | plain | none | instrumental | error | ad
     denied: [],
-    settings: { offsetMs: 0, marker: 'off', themeId: 'auto', customThemes: [], backdrop: 'auto', font: 'defaut', textScale: 1, trackOffsets: {} },
+    settings: { offsetMs: 0, marker: 'off', focusWork: 25, focusBreak: 5, focusRounds: 4, focusDim: true, focusDnd: false, themeId: 'auto', customThemes: [], backdrop: 'auto', font: 'defaut', textScale: 1, trackOffsets: {} },
     pin: false,
     demo: null,       // { startedAt } pendant l'aperçu
     style: 'mots',    // 'mots' | 'lignes' (préférence)
@@ -324,6 +325,7 @@
       themeReady = true;
     }
     wordView.setMarker(state.settings.marker);
+    document.body.toggleAttribute('data-dim', !!state.settings.focusDim);
     applyBackdrop();
 
     if (s.style && s.style !== state.style) {
@@ -409,6 +411,72 @@
     setTrackOffset(trackOffset() + deltaMs);
   }
 
+  // ---- Mode étudiant : minuteur Pomodoro --------------------------------------------------------
+
+  const timer = new IrisFocus.FocusTimer({});
+  const focusNow = () => performance.now() / 1000;
+  let focusState = timer.tick(0);
+  let focusSig = '';
+  let focusLoop = 0;
+
+  async function setConcentration(on) {
+    if (!state.settings.focusDnd) return;
+    const ok = await window.iris.focusMode(on);
+    if (!ok && on) toast('Raccourci « Iris Concentration On » introuvable : voir le panneau Étudiant (touche T)');
+  }
+
+  function renderFocus() {
+    const f = focusState;
+    const active = f.phase === 'work' || f.phase === 'break';
+    els.focus.hidden = !active;
+    document.body.dataset.focus = f.phase === 'work' ? 'work' : f.phase === 'break' ? 'break' : '';
+    if (!active) return;
+    setText(els.focusTime, IrisFocus.format(f.remaining));
+    setText(els.focusLabel, f.phase === 'work' ? `Travail ${f.round}/${f.rounds}` : 'Pause');
+    els.focus.dataset.phase = f.phase;
+    els.focus.toggleAttribute('data-paused', !f.running);
+    els.focusBar.style.setProperty('--p', f.progress.toFixed(4));
+  }
+
+  function focusTick() {
+    focusState = timer.tick(focusNow());
+    const ev = focusState.event;
+    if (ev) {
+      window.iris.focusNotify(ev);
+      if (ev === 'work-end' || ev === 'done') setConcentration(false);
+      else if (ev === 'break-end') setConcentration(true);
+      if (ev === 'done') toast('Séance terminée : bravo !');
+    }
+    renderFocus();
+    const sig = `${focusState.phase}|${focusState.running}`;
+    if (sig !== focusSig) { focusSig = sig; panel.refresh(); } else panel.updateFocus(focusState);
+    if (focusState.phase !== 'work' && focusState.phase !== 'break') { clearInterval(focusLoop); focusLoop = 0; }
+  }
+
+  function ensureFocusLoop() { if (!focusLoop) focusLoop = setInterval(focusTick, 500); }
+
+  const focus = {
+    state: () => focusState,
+    start() {
+      timer.configure({ work: state.settings.focusWork, brk: state.settings.focusBreak, rounds: state.settings.focusRounds });
+      timer.start(focusNow());
+      ensureFocusLoop();
+      setConcentration(true);
+      focusTick();
+      toast(`Séance lancée : ${state.settings.focusWork} min de travail`);
+    },
+    pause() { timer.pause(focusNow()); focusTick(); },
+    resume() { timer.resume(focusNow()); ensureFocusLoop(); focusTick(); },
+    stop() { timer.stop(); setConcentration(false); focusTick(); },
+    toggle() {
+      const f = focusState;
+      if (f.phase === 'work' || f.phase === 'break') (f.running ? focus.pause() : focus.resume());
+      else focus.start();
+    },
+    openShortcuts: () => window.iris.openShortcuts(),
+  };
+  els.focus.addEventListener('click', () => focus.toggle());
+
   const REACTION = 0.15; // s — délai moyen entre ce qu'on entend et l'appui sur la touche
 
   /** « Caler » : l'utilisateur appuie quand il entend une ligne commencer ; on en déduit le décalage du morceau. */
@@ -434,6 +502,7 @@
   }
 
   const panel = IrisPanel.create(els.panel, {
+    focus,
     tapSync,
     canCycle: () => !!state.track && !state.demo && state.lyrics === 'synced',
     cycleLyrics: () => { toast('Recherche d’une autre version…'); window.iris.cycleLyrics(); },
@@ -466,6 +535,7 @@
     else if (e.key === ']') changeOffset(OFFSET_STEP);
     else if (e.key === 't' || e.key === 'T') togglePanel();
     else if (e.key === 'c' || e.key === 'C') tapSync();
+    else if (e.key === 'f' || e.key === 'F') focus.toggle();
     else if (e.key === 'Escape' && panel.isOpen()) togglePanel();
     else if (e.key === 'Escape' && state.demo) stopDemo();
   });

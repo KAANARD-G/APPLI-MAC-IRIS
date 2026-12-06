@@ -46,6 +46,12 @@
       </div>
     </header>
 
+    <button class="focus" id="focus" type="button" hidden aria-live="off" title="Minuteur d’étude : clique pour mettre en pause ou reprendre">
+      <span class="focus-time" id="focus-time">25:00</span>
+      <span class="focus-label" id="focus-label">Travail</span>
+      <i class="focus-bar" aria-hidden="true"><b id="focus-bar"></b></i>
+    </button>
+
     <main class="main">
       <div id="kinetic" role="region" aria-label="Paroles"></div>
       <div id="lyrics" role="region" aria-label="Paroles"></div>
@@ -73,6 +79,7 @@
 
   <script src="shared/lrc.js"></script>
   <script src="shared/clock.js"></script>
+  <script src="shared/focus.js"></script>
   <script src="shared/backdrop.js"></script>
   <script src="shared/theme.js"></script>
   <script src="shared/lyrics-view.js"></script>

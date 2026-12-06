@@ -2,8 +2,8 @@
 
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { spawn } = require('node:child_process');
-const { app, BrowserWindow, Menu, Tray, clipboard, dialog, ipcMain, nativeImage, net, session, shell } = require('electron');
+const { spawn, execFile, execFileSync } = require('node:child_process');
+const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, session, shell } = require('electron');
 
 const { NowPlayingPoller } = require('./nowplaying');
 const { createLyricsClient } = require('./lyrics');
@@ -26,6 +26,7 @@ let poller = null;
 let updater = null;
 let menu = null;
 let tray = null;
+let focusOn = false; // le mode Concentration a été activé par Iris (il faut le couper à la fin)
 
 // Dernier état connu, renvoyé si la fenêtre se recharge.
 const last = { playback: null, lyrics: null, update: null, cover: null };
@@ -360,6 +361,34 @@ function registerIpc() {
     if (isTrusted(event) && typeof text === 'string' && text.length <= 600) clipboard.writeText(text);
   });
 
+  // ---- Mode étudiant ----
+  const FOCUS_TEXTS = {
+    'work-end': ['Pause !', 'Bien joué : prends quelques minutes pour souffler.'],
+    'break-end': ['On reprend', 'La pause est finie : c’est reparti pour une série.'],
+    done: ['Séance terminée', 'Toutes les séries sont faites. Bravo !'],
+  };
+  ipcMain.on('iris:focusNotify', (event, kind) => {
+    if (!isTrusted(event) || !Object.prototype.hasOwnProperty.call(FOCUS_TEXTS, kind) || !Notification.isSupported()) return;
+    const [title, body] = FOCUS_TEXTS[kind];
+    new Notification({ title, body, silent: false }).show();
+  });
+
+  // Mode Concentration : macOS ne permet pas à une app de l'activer elle-même. On lance donc deux Raccourcis
+  // que l'utilisateur crée une fois (« Iris Concentration On » / « Iris Concentration Off »). Noms fixes.
+  ipcMain.handle('iris:focusMode', (event, on) => new Promise((resolve) => {
+    if (!isTrusted(event) || !IS_MAC) return resolve(false);
+    if (on && !settings.get().focusDnd) return resolve(true); // réglage coupé : rien à faire
+    if (!on && !focusOn) return resolve(true);
+    execFile('/usr/bin/shortcuts', ['run', on ? 'Iris Concentration On' : 'Iris Concentration Off'], { timeout: 8000 }, (err) => {
+      if (!err) focusOn = !!on;
+      resolve(!err);
+    });
+  }));
+
+  ipcMain.on('iris:openShortcuts', (event) => {
+    if (isTrusted(event) && IS_MAC) shell.openExternal('shortcuts://');
+  });
+
   ipcMain.on('iris:installUpdate', (event) => {
     if (isTrusted(event) && updater) updater.install();
   });
@@ -430,6 +459,14 @@ app.whenReady().then(() => {
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('before-quit', () => {
+  // On ne laisse pas le mode Concentration allumé après avoir quitté Iris.
+  if (focusOn && IS_MAC) {
+    try { execFileSync('/usr/bin/shortcuts', ['run', 'Iris Concentration Off'], { timeout: 4000 }); } catch { /* tant pis */ }
+    focusOn = false;
+  }
 });
 
 app.on('window-all-closed', () => {

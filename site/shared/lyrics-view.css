@@ -139,13 +139,13 @@
 .lv--respire .lv-w { font-size: calc(1em * (0.93 + 0.3 * var(--k, 0))); }
 
 /* Dérive : les lignes sont inclinées et décalées ; celle qui est chantée se redresse et se centre. */
-.lv--derive { --pop: 0.05; --sx: 9cqw; --sr: 4.6deg; }
+.lv--derive { --pop: 0; --sx: 9cqw; --sr: 4.6deg; }
 .lv--derive .lv-line { translate: calc(var(--x, 0) * var(--sx)) 0; rotate: calc(var(--r, 0) * var(--sr)); }
 .lv--derive .lv-line.is-active { --sx: 3cqw; --sr: 1.4deg; }
 .lv--derive .lv-w { font-size: calc(1em * (0.96 + 0.18 * var(--k, 0))); }
 
 /* Collage : tailles très variées, mots légèrement penchés et décalés, comme une affiche. */
-.lv--collage { --pop: 0.12; --sx: 7cqw; --sr: 2.6deg; }
+.lv--collage { --pop: 0; --sx: 7cqw; --sr: 2.6deg; }
 .lv--collage .lv-line { translate: calc(var(--x, 0) * var(--sx)) 0; rotate: calc(var(--r, 0) * var(--sr)); }
 .lv--collage .lv-line.is-active { --sx: 3cqw; --sr: 1.2deg; }
 .lv--collage .lv-w {
@@ -158,8 +158,8 @@
 .lv-line.is-active .lv-w {
   transform:
     translateY(calc(var(--wp, 0) * -0.04em))
-    scale(calc(1 + var(--pop, 0) * sin(var(--wp, 0) * 3.14159)));
-  transform-origin: 50% 80%;
+    scale(calc(1 + min(var(--pop, 0), var(--wpop, 0.1)) * sin(var(--wp, 0) * 3.14159)));
+  transform-origin: 0% 80%; /* le mot gonfle vers la droite et le haut, jamais sur le mot déjà chanté */
 }
 
 /* Pose un état sans animer (changement de morceau, redimensionnement) */
