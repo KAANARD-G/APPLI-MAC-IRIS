@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('iris', {
   getInfo: () => ipcRenderer.invoke('iris:getInfo'),
   setSettings: (partial) => ipcRenderer.invoke('iris:setSettings', partial),
   retryLyrics: () => ipcRenderer.send('iris:retryLyrics'),
+  cycleLyrics: () => ipcRenderer.send('iris:cycleLyrics'),
+  copyText: (text) => ipcRenderer.send('iris:copyText', String(text).slice(0, 600)),
   openAutomationSettings: () => ipcRenderer.send('iris:openAutomationSettings'),
   installUpdate: () => ipcRenderer.send('iris:installUpdate'),
   openReleases: () => ipcRenderer.send('iris:openReleases'),

@@ -8,6 +8,7 @@ const path = require('node:path');
 const STYLES = ['mots', 'lignes'];
 const BACKDROPS = ['auto', 'silk', 'aura'];
 const FONTS = ['defaut', 'systeme', 'arrondie', 'serif', 'mono'];
+const MARKERS = ['off', 'jaune', 'accent']; // surligneur derrière le mot chanté
 const MAX_CUSTOM_THEMES = 24;
 const MAX_TRACK_OFFSETS = 300;
 
@@ -19,6 +20,7 @@ const DEFAULTS = {
   customThemes: [],
   backdrop: 'auto', // 'auto' = halos pour « mots », soie pour « lignes »
   font: 'defaut',
+  marker: 'off',
   textScale: 1,
   trackOffsets: {}, // réglage fin mémorisé par morceau : { clé du morceau: ms }
 };
@@ -36,6 +38,7 @@ const NORMALIZERS = {
   style: (v) => (STYLES.includes(v) ? v : NONE),
   backdrop: (v) => (BACKDROPS.includes(v) ? v : NONE),
   font: (v) => (FONTS.includes(v) ? v : NONE),
+  marker: (v) => (MARKERS.includes(v) ? v : NONE),
   textScale: (v) => (isNum(v, 0.7, 1.4) ? Math.round(v * 100) / 100 : NONE),
   themeId: (v) => (typeof v === 'string' && THEME_ID.test(v) ? v : NONE),
   customThemes(v) {
@@ -98,4 +101,4 @@ function createSettings(dir) {
   };
 }
 
-module.exports = { createSettings, sanitize, DEFAULTS, STYLES, BACKDROPS, FONTS, MAX_CUSTOM_THEMES, MAX_TRACK_OFFSETS };
+module.exports = { createSettings, sanitize, DEFAULTS, STYLES, BACKDROPS, FONTS, MARKERS, MAX_CUSTOM_THEMES, MAX_TRACK_OFFSETS };

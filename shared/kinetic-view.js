@@ -92,6 +92,12 @@
 
     destroy() { this.clear(); }
 
+    /** Surligneur derrière le mot chanté : 'off' | 'jaune' | 'accent'. */
+    setMarker(m) {
+      if (m && m !== 'off') this.root.setAttribute('data-marker', m);
+      else this.root.removeAttribute('data-marker');
+    }
+
     /** entries : [{ time, text }] (texte vide = interlude). t : position courante en secondes. */
     setSynced(entries, t) {
       this.clear();

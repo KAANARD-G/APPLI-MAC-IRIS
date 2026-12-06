@@ -154,3 +154,19 @@ test('find : compare plusieurs versions et garde celle dont la durée colle', as
   assert.equal(res.status, 'synced');
   assert.equal(res.lines[0].text, 'C');
 });
+
+test('cycle : passe d’une version des paroles à l’autre, classées par durée', async () => {
+  const entries = [
+    { id: 1, trackName: 'Chanson', artistName: 'Alice', duration: 200.4, syncedLyrics: '[00:01.00]A\n[00:02.00]A2' },
+    { id: 2, trackName: 'Chanson', artistName: 'Alice', duration: 203, syncedLyrics: '[00:01.00]B\n[00:02.00]B2' },
+    { id: 3, trackName: 'Chanson', artistName: 'Alice', duration: 190, syncedLyrics: '[00:01.00]C\n[00:02.00]C2' }, // trop loin : écartée
+  ];
+  const fetch = fakeFetch((path) => (path === '/get' ? entries[0] : path === '/search' ? entries : null));
+  const client = createLyricsClient({ fetch });
+  assert.equal((await client.find(track)).lines[0].text, 'A');
+  const second = await client.cycle(track);
+  assert.equal(second.lines[0].text, 'B');
+  assert.deepEqual([second.version, second.versions], [2, 2]);
+  assert.equal((await client.cycle(track)).lines[0].text, 'A'); // on boucle
+  assert.equal(await client.cycle({ ...track, key: 'inconnu' }), null);
+});

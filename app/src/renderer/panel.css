@@ -145,3 +145,27 @@ body.panel-open .main { right: min(360px, 100%); }
 @media (prefers-reduced-motion: reduce) {
   .panel { animation: none; }
 }
+
+/* ---- Notification courte ----------------------------------------------------------- */
+
+.toast {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  bottom: 64px;
+  translate: -50% 0;
+  max-width: calc(100% - 32px);
+  padding: 9px 18px;
+  border-radius: 99px;
+  font: 600 13.5px var(--font-ui);
+  color: var(--ink-0);
+  background: linear-gradient(110deg, var(--frost), var(--peri));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.38);
+  animation: update-in 0.5s var(--ease-spring) both;
+  pointer-events: none;
+}
+.toast[hidden] { display: none; }
+.pn-code { width: 100%; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--ink-line); border-radius: 10px; font: 500 11.5px ui-monospace, "SF Mono", Menlo, monospace; color: var(--text); background: rgba(255, 255, 255, 0.07); user-select: text; }
+.pn-details { margin-top: 14px; }
+.pn-details summary { cursor: pointer; font: 600 12.5px var(--font-ui); color: var(--text-dim); }
+.sw-cover .sw-bar { background: var(--g, linear-gradient(100deg, #b04, #fa0, #3a8)); }

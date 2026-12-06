@@ -214,11 +214,15 @@
       else tweenTo(entries[index].theme, false);
     },
     /** Nouveau morceau : en mode auto, thème déterministe pour ce morceau, toujours différent de l'actuel. */
-    forTrack(key) {
-      if (!auto) return;
+    forTrack(key, force) {
+      if (!auto && !force) return;
       const offset = 1 + (hashStr(String(key || '')) % (entries.length - 1));
       goTo(index + offset, true);
     },
+    /** Applique cinq couleurs sans les enregistrer (thème « Pochette ») ; le mode auto est suspendu. */
+    selectColors(colors, animate = true) { auto = false; tweenTo(buildCustom(colors), animate); },
+    /** Garde le thème affiché tel quel et suspend le mode auto. */
+    hold() { auto = false; },
     /** Aperçu en direct de cinq couleurs en cours de création (rien n'est enregistré). */
     preview(colors) { tweenTo(buildCustom(colors), false); },
     fromColor,

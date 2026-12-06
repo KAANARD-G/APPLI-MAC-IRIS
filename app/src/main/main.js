@@ -3,12 +3,13 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { spawn } = require('node:child_process');
-const { app, BrowserWindow, Menu, dialog, ipcMain, net, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, clipboard, dialog, ipcMain, nativeImage, net, session, shell } = require('electron');
 
 const { NowPlayingPoller } = require('./nowplaying');
 const { createLyricsClient } = require('./lyrics');
 const { createSettings } = require('./settings');
 const { createUpdater } = require('./updater');
+const { coverColor, SIZE: COVER_SIZE } = require('./cover');
 
 const IS_MAC = process.platform === 'darwin';
 const INDEX_FILE = path.join(__dirname, '..', 'renderer', 'index.html');
@@ -24,9 +25,11 @@ let lyricsClient = null;
 let poller = null;
 let updater = null;
 let menu = null;
+let tray = null;
 
 // Dernier état connu, renvoyé si la fenêtre se recharge.
-const last = { playback: null, lyrics: null, update: null };
+const last = { playback: null, lyrics: null, update: null, cover: null };
+const coverCache = new Map(); // clé du morceau → couleur dominante de la pochette
 const current = { key: null, track: null, token: 0 };
 
 if (!app.requestSingleInstanceLock()) {
@@ -74,6 +77,7 @@ function onPlayback(ev) {
     last.lyrics = null;
     last.playback = { type: 'playback', state: 'idle', denied: ev.denied || [] };
     send(last.playback);
+    updateTray();
     return;
   }
   idleStreak = 0;
@@ -84,7 +88,85 @@ function onPlayback(ev) {
     current.key = ev.track.key;
     current.track = ev.track;
     loadLyrics(ev.track);
+    loadCover(ev.track);
+    updateTray();
   }
+}
+
+// ---- Pochette (thème « Pochette ») ----------------------------------------
+
+async function loadCover(track) {
+  last.cover = null;
+  if (!track.artwork) return;
+  let color = coverCache.get(track.key);
+  if (color === undefined) {
+    try {
+      color = await coverColor(track.artwork, {
+        fetch: (url, init) => net.fetch(url, init),
+        toBitmap: (buf) => {
+          const img = nativeImage.createFromBuffer(buf);
+          if (img.isEmpty()) return null;
+          const small = img.resize({ width: COVER_SIZE, height: COVER_SIZE, quality: 'good' });
+          return { data: small.toBitmap(), width: COVER_SIZE, height: COVER_SIZE };
+        },
+      });
+    } catch {
+      color = null;
+    }
+    coverCache.set(track.key, color);
+    if (coverCache.size > 80) coverCache.delete(coverCache.keys().next().value);
+  }
+  if (!color || !current.track || current.track.key !== track.key) return;
+  last.cover = { type: 'cover', key: track.key, color };
+  send(last.cover);
+}
+
+// ---- Barre de menus (macOS) ---------------------------------------------------
+
+function trayLabel() {
+  const t = current.track;
+  if (!t) return '';
+  const text = `${t.title} — ${t.artist}`;
+  return text.length > 38 ? `${text.slice(0, 37)}…` : text;
+}
+
+function updateTray() {
+  if (!tray) return;
+  try {
+    tray.setTitle(trayLabel() ? ` ${trayLabel()}` : '');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: current.track ? `♪ ${current.track.title}` : 'Aucun morceau', sublabel: current.track ? current.track.artist : undefined, enabled: false },
+      { type: 'separator' },
+      { label: 'Afficher Iris', click: () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow(); } },
+      { label: 'Style : mot par mot', type: 'radio', checked: settings.get().style === 'mots', click: () => setStyle('mots') },
+      { label: 'Style : lignes', type: 'radio', checked: settings.get().style === 'lignes', click: () => setStyle('lignes') },
+      { type: 'separator' },
+      { label: 'Thème : auto (change à chaque morceau)', type: 'radio', checked: settings.get().themeId === 'auto', click: () => setTheme('auto') },
+      { label: 'Thème : couleurs de la pochette', type: 'radio', checked: settings.get().themeId === 'pochette', click: () => setTheme('pochette') },
+      { label: 'Toujours au premier plan', type: 'checkbox', checked: settings.get().alwaysOnTop, click: (item) => setPin(item.checked) },
+      { type: 'separator' },
+      { label: 'Quitter Iris', click: () => app.quit() },
+    ]));
+  } catch {
+    // la barre de menus est un confort : jamais bloquant
+  }
+}
+
+function buildTray() {
+  if (!IS_MAC) return;
+  try {
+    tray = new Tray(nativeImage.createEmpty()); // texte seul : « ♪ titre — artiste »
+    tray.setToolTip('Iris');
+    updateTray();
+  } catch {
+    tray = null;
+  }
+}
+
+function setTheme(id) {
+  settings.update({ themeId: id });
+  send({ type: 'settings', settings: settings.get() });
+  updateTray();
 }
 
 // ---- Préférences -------------------------------------------------------
@@ -96,6 +178,7 @@ function setPin(value) {
   const item = menu && menu.getMenuItemById('pin');
   if (item) item.checked = on;
   send({ type: 'settings', settings: settings.get() });
+  updateTray();
 }
 
 function setStyle(value) {
@@ -106,6 +189,7 @@ function setStyle(value) {
     if (item) item.checked = true;
   }
   send({ type: 'settings', settings: settings.get() });
+  updateTray();
 }
 
 // ---- Mises à jour --------------------------------------------------------
@@ -225,6 +309,7 @@ function createWindow() {
     if (last.playback) send(last.playback);
     if (last.lyrics) send(last.lyrics);
     if (last.update) send(last.update);
+    if (last.cover) send(last.cover);
   });
 
   win.on('closed', () => {
@@ -253,6 +338,26 @@ function registerIpc() {
     if (!isTrusted(event) || !current.track) return;
     lyricsClient.forget(current.track.key);
     loadLyrics(current.track);
+  });
+
+  // Autre version des paroles (autre enregistrement, édition radio…)
+  ipcMain.on('iris:cycleLyrics', async (event) => {
+    if (!isTrusted(event) || !current.track) return;
+    const track = current.track;
+    try {
+      const result = await lyricsClient.cycle(track);
+      if (result && current.track && current.track.key === track.key) {
+        last.lyrics = { type: 'lyrics', key: track.key, ...result };
+        send(last.lyrics);
+      }
+    } catch {
+      // réseau indisponible : on garde les paroles actuelles
+    }
+  });
+
+  // Copie d'un code de thème dans le presse-papiers (la page n'y a pas accès directement)
+  ipcMain.on('iris:copyText', (event, text) => {
+    if (isTrusted(event) && typeof text === 'string' && text.length <= 600) clipboard.writeText(text);
   });
 
   ipcMain.on('iris:installUpdate', (event) => {
@@ -312,6 +417,7 @@ app.whenReady().then(() => {
 
   registerIpc();
   buildMenu();
+  buildTray();
   createWindow();
 
   // La lecture du morceau en cours passe par osascript : elle n'existe que sur macOS.

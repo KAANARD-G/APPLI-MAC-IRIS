@@ -58,10 +58,9 @@ function similarity(a, b) {
  * celle qui est calée sur ce qu'on entend.
  * who (facultatif) : { title, artist } du morceau, pour écarter les résultats qui parlent d'autre chose.
  */
-function pickBest(results, duration, who) {
-  if (!Array.isArray(results)) return null;
-  let best = null;
-  let bestScore = -Infinity;
+function rank(results, duration, who) {
+  if (!Array.isArray(results)) return [];
+  const scored = [];
   for (const r of results) {
     if (!r || (!r.syncedLyrics && !r.plainLyrics && !r.instrumental)) continue;
     let score = 0;
@@ -80,12 +79,13 @@ function pickBest(results, duration, who) {
       if (diff > 8) continue;
       score += diff <= 4 ? 70 - diff * 10 : 5 - diff; // plus la durée colle, mieux c'est
     }
-    if (score > bestScore) {
-      best = r;
-      bestScore = score;
-    }
+    scored.push({ r, score });
   }
-  return best;
+  return scored.sort((a, b) => b.score - a.score).map((x) => x.r);
+}
+
+function pickBest(results, duration, who) {
+  return rank(results, duration, who)[0] || null;
 }
 
 /** Entrée LRCLIB → résultat envoyé à l'interface. */
@@ -102,6 +102,7 @@ function toResult(entry) {
 
 function createLyricsClient({ fetch, userAgent = 'Iris', timeoutMs = TIMEOUT_MS } = {}) {
   const cache = new Map();
+  const picked = new Map(); // clé du morceau → { entry, list, i } : sert à passer d'une version des paroles à l'autre
 
   async function getJson(path, params) {
     const url = new URL(BASE_URL + path);
@@ -160,15 +161,48 @@ function createLyricsClient({ fetch, userAgent = 'Iris', timeoutMs = TIMEOUT_MS 
     async find(track) {
       const hit = cache.get(track.key);
       if (hit) return hit;
-      const result = toResult(await lookup(track));
+      const entry = await lookup(track);
+      const result = toResult(entry);
       cache.set(track.key, result);
+      picked.set(track.key, { entry, list: null, i: 0 });
+      if (picked.size > CACHE_SIZE) picked.delete(picked.keys().next().value);
       if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value);
+      return result;
+    },
+    /**
+     * Passe à la version suivante des paroles (autre enregistrement, édition radio, live…), classées par
+     * proximité de durée avec le morceau. → résultat avec { version, versions }, ou null si inconnu.
+     */
+    async cycle(track) {
+      const st = picked.get(track.key);
+      if (!st) return null;
+      const duration = track.duration ? Math.round(track.duration) : undefined;
+      const title = cleanTitle(track.title) || track.title;
+      const artist = cleanArtist(track.artist) || track.artist;
+      if (!st.list) {
+        const found = [];
+        if (st.entry) found.push(st.entry);
+        for (const hit of [
+          await getJson('/search', { track_name: title, artist_name: artist }),
+          await getJson('/search', { q: `${title} ${track.artist}`.trim() }),
+        ]) if (Array.isArray(hit)) found.push(...hit);
+        const seen = new Set();
+        const unique = found.filter((e) => e && e.syncedLyrics && !(e.id != null && seen.has(e.id)) && (seen.add(e.id), true));
+        st.list = rank(unique, duration, { title, artist: track.artist });
+        const at = st.list.findIndex((e) => e === st.entry || (e.id != null && st.entry && e.id === st.entry.id));
+        st.i = Math.max(0, at);
+      }
+      if (st.list.length < 2) return { ...toResult(st.entry), version: 1, versions: Math.max(1, st.list.length) };
+      st.i = (st.i + 1) % st.list.length;
+      const result = { ...toResult(st.list[st.i]), version: st.i + 1, versions: st.list.length };
+      cache.set(track.key, result);
       return result;
     },
     forget(key) {
       cache.delete(key);
+      picked.delete(key);
     },
   };
 }
 
-module.exports = { createLyricsClient, cleanTitle, cleanArtist, pickBest, toResult, norm, similarity };
+module.exports = { createLyricsClient, cleanTitle, cleanArtist, pickBest, rank, toResult, norm, similarity };

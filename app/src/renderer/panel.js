@@ -24,6 +24,25 @@
   ];
   const BACKDROPS = [['auto', 'Auto'], ['aura', 'Halos'], ['silk', 'Soie']];
   const MAX_CUSTOM = 24;
+  const MARKERS = [['off', 'Aucun'], ['jaune', 'Jaune'], ['accent', 'Couleur du thème']];
+  const HEXC = /^#[0-9a-f]{6}$/i;
+
+  // Code de partage d'un thème : « iris1: » + JSON (nom, 5 couleurs) en base64. Court, collable partout.
+  function encodeTheme(name, colors) {
+    const bytes = new TextEncoder().encode(JSON.stringify({ n: name, c: colors }));
+    return 'iris1:' + btoa(String.fromCharCode(...bytes));
+  }
+  function decodeTheme(text) {
+    const m = /^iris1:([A-Za-z0-9+/=]{8,400})$/.exec(String(text || '').trim());
+    if (!m) return null;
+    try {
+      const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0))));
+      if (!data || !Array.isArray(data.c) || data.c.length !== 5 || !data.c.every((c) => typeof c === 'string' && HEXC.test(c))) return null;
+      return { name: String(data.n || 'Thème importé').replace(/[<>\u0000-\u001f]/g, '').slice(0, 24) || 'Thème importé', colors: data.c.map((c) => c.toLowerCase()) };
+    } catch {
+      return null;
+    }
+  }
 
   function h(tag, props, ...kids) {
     const node = document.createElement(tag);
@@ -51,6 +70,7 @@
   function create(container, api) {
     let editing = null; // { id, name, colors } pendant la création / modification d'un thème
     let openState = false;
+    let shareOpen = false; // le bloc « Partager » reste ouvert quand le panneau se redessine
     let opener = null;
 
     const body = h('div', { class: 'pn-body' });
@@ -70,10 +90,15 @@
       const list = IT.list();
       const grid = h('div', { class: 'pn-grid', role: 'group', 'aria-label': 'Thèmes' });
 
-      const auto = h('button', { class: 'sw sw-auto', type: 'button', 'aria-pressed': String(s.themeId === 'auto' || !list.some((t) => t.id === s.themeId)),
+      const auto = h('button', { class: 'sw sw-auto', type: 'button', 'aria-pressed': String(s.themeId === 'auto' || (s.themeId !== 'pochette' && !list.some((t) => t.id === s.themeId))),
         title: 'Une ambiance différente à chaque morceau', onclick: () => { api.set({ themeId: 'auto' }); } },
         swatchBar(list.slice(0, 6).map((t) => t.colors[1])), h('span', { text: 'Auto' }));
       grid.append(auto);
+      const cover = api.coverColor();
+      const pochette = h('button', { class: 'sw sw-cover', type: 'button', 'aria-pressed': String(s.themeId === 'pochette'),
+        title: 'Les couleurs de la pochette de l’album en cours (Spotify)', onclick: () => api.set({ themeId: 'pochette' }) },
+        swatchBar(cover ? IT.fromColor(cover) : ['#bb0044', '#ee8800', '#33aa77', '#3377cc', '#dde6f5']), h('span', { text: 'Pochette' }));
+      grid.append(pochette);
 
       for (const t of list) {
         const on = s.themeId === t.id;
@@ -90,6 +115,26 @@
         h('button', { class: 'pn-btn', type: 'button', disabled: full, onclick: () => startEdit(null), text: full ? 'Limite atteinte' : '+ Créer un thème' }),
         cur && h('button', { class: 'pn-btn', type: 'button', onclick: () => startEdit(cur), text: 'Modifier' }),
         cur && h('button', { class: 'pn-btn danger', type: 'button', onclick: () => removeTheme(cur.id), text: 'Supprimer' }));
+    }
+
+    function shareBox(s) {
+      const IT = root.IrisTheme;
+      const current = IT.list().find((t) => t.id === s.themeId);
+      const code = h('input', { class: 'pn-code', type: 'text', placeholder: 'Colle ici un code iris1:…', 'aria-label': 'Code de thème', spellcheck: 'false' });
+      const copy = h('button', { class: 'pn-btn small', type: 'button', disabled: !current, text: 'Copier le code du thème',
+        onclick: () => { const c = encodeTheme(current.name, current.colors); code.value = c; api.copyText(c); api.toast('Code copié : colle-le à un ami'); } });
+      const imp = h('button', { class: 'pn-btn small', type: 'button', text: 'Importer',
+        onclick: () => {
+          const t = decodeTheme(code.value);
+          if (!t) { api.toast('Code invalide'); return; }
+          if ((s.customThemes || []).length >= MAX_CUSTOM) { api.toast('Limite de thèmes atteinte'); return; }
+          const id = newId();
+          api.set({ customThemes: (s.customThemes || []).concat({ id, name: t.name, colors: t.colors }), themeId: id });
+          api.toast(`Thème « ${t.name} » importé`);
+        } });
+      const box = h('details', { class: 'pn-details', open: shareOpen }, h('summary', { text: 'Partager / importer un thème' }), h('div', { class: 'pn-row' }, copy, imp), code);
+      box.addEventListener('toggle', () => { shareOpen = box.open; });
+      return box;
     }
 
     function stepper(label, hint, getMs, setMs, step, min, max, extra) {
@@ -110,7 +155,7 @@
       if (editing) { renderEditor(); return; }
       const s = api.get();
       body.replaceChildren(
-        section('Thème', themeGrid(s), themeActions(s)),
+        section('Thème', themeGrid(s), themeActions(s), shareBox(s)),
         section('Fond',
           h('div', { class: 'pn-seg', role: 'group', 'aria-label': 'Fond animé' },
             BACKDROPS.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(s.backdrop === id), onclick: () => api.set({ backdrop: id }), text: name })))),
@@ -128,11 +173,18 @@
               r.addEventListener('change', () => api.set({ textScale: Number(r.value) / 100 }));
               return r;
             })())),
+        section('Surligneur',
+          h('div', { class: 'pn-seg', role: 'group', 'aria-label': 'Surligneur derrière le mot chanté' },
+            MARKERS.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(s.marker === id), onclick: () => api.set({ marker: id }), text: name })))),
         section('Synchronisation',
           stepper('Décalage global', 'paroles en retard : mets +, en avance : mets −', () => api.get().offsetMs, (ms) => api.set({ offsetMs: ms }), 50, -2000, 2000),
           api.hasTrack() && stepper('Ce morceau', 'réglage mémorisé pour ce titre', () => api.trackOffset(), (ms) => api.setTrackOffset(ms), 50, -5000, 5000,
-            h('button', { class: 'pn-btn small', type: 'button', onclick: () => { api.setTrackOffset(0); render(); }, text: 'Remettre à 0' }))),
-        h('p', { class: 'pn-foot', text: 'Raccourcis : T ouvre ce panneau · M change de style · [ et ] règlent le décalage.' }));
+            h('button', { class: 'pn-btn small', type: 'button', onclick: () => { api.setTrackOffset(0); render(); }, text: 'Remettre à 0' })),
+          api.hasTrack() && h('div', { class: 'pn-row' },
+            h('button', { class: 'pn-btn', type: 'button', title: 'Appuie (ou touche C) au moment où tu entends une ligne commencer', onclick: () => api.tapSync(), text: 'Caler en un geste (C)' }),
+            api.canCycle() && h('button', { class: 'pn-btn', type: 'button', title: 'Essaie une autre version des paroles si celle-ci est décalée',
+              onclick: () => api.cycleLyrics(), text: (() => { const v = api.lyricsVersion(); return v && v.versions > 1 ? `Autre version des paroles (${v.version}/${v.versions})` : 'Autre version des paroles'; })() }))),
+        h('p', { class: 'pn-foot', text: 'Raccourcis : T panneau · M style · C caler · [ et ] décalage.' }));
     }
 
     // ---- Éditeur de thème ----------------------------------------------------------

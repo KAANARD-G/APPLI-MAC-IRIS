@@ -77,6 +77,24 @@
   to { opacity: 0; translate: 0 0; filter: blur(5px); }
 }
 
+/* Surligneur (option) : une bande de couleur se remplit derrière le mot chanté. Trois calques de fond :
+ * texte foncé sur la partie chantée, texte clair sur le reste, puis la bande (non découpée par le texte). */
+.kv[data-marker] { --mk: var(--accent); }
+.kv[data-marker="jaune"] { --mk: #ffe14d; }
+.kv[data-marker] .kw.is-hero {
+  background-image:
+    linear-gradient(#15131f, #15131f),
+    linear-gradient(var(--text), var(--text)),
+    linear-gradient(var(--mk), var(--mk));
+  background-size: calc(var(--wp, 0) * 100%) 100%, 100% 100%, calc(var(--wp, 0) * 100%) 78%;
+  background-position: 0 0, 0 0, 0 62%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text, text, border-box;
+  background-clip: text, text, border-box;
+  padding-inline: 0.14em;
+}
+.kv[data-marker] .kw.is-hero::after { display: none; }
+
 /* Une ligne qui se termine : tout s'envole doucement vers le haut */
 .kl {
   transition: opacity 0.6s var(--ease-out), translate 0.9s var(--ease-out), filter 0.6s var(--ease-out);

@@ -55,6 +55,13 @@ Bouton palette en haut à droite (ou touche `T`) :
 - **Synchronisation** : latence audio globale (Bluetooth, AirPlay) et réglage fin **mémorisé par morceau** (boutons − / +
   de la barre du haut, ou touches `[` / `]`).
 
+- **Pochette** : le thème prend la couleur dominante de l'album en cours (Spotify ; sans pochette, retour au mode Auto).
+- **Surligneur** (Aucun / Jaune / Couleur du thème) : une bande se remplit derrière le mot chanté.
+- **Caler en un geste** (touche `C`) : appuie quand tu entends une ligne commencer, Iris règle le décalage du morceau.
+- **Autre version des paroles** : passe à une autre version si celle-ci est décalée.
+- **Partager un thème** : code `iris1:…` à copier / coller, pour échanger ses thèmes.
+- **Barre de menus** (macOS) : « ♪ titre — artiste » avec un menu rapide (style, thème, premier plan).
+
 Les réglages sont enregistrés dans `settings.json` (dossier de données de l'app) et validés au chargement.
 
 ## Précision de la synchronisation

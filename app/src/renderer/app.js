@@ -17,7 +17,7 @@
   for (const v of [lineView, wordView]) v.onActive = () => IrisBackdrop.pulse(0.45); // le fond « bat » à chaque ligne
   const els = {
     now: $('#now'), cover: $('#cover'), title: $('#title'), artist: $('#artist'), chip: $('#chip'),
-    offset: $('#offset'), pin: $('#pin'), themeBtn: $('#theme-btn'), panel: $('#panel'), progress: $('#progress'),
+    offset: $('#offset'), pin: $('#pin'), themeBtn: $('#theme-btn'), panel: $('#panel'), toast: $('#toast'), progress: $('#progress'),
     stageTitle: $('#stage-title'), stageText: $('#stage-text'), stageAction: $('#stage-action'),
     update: $('#update'), updateText: $('#update-text'), updateBar: $('#update-bar'), updateBtn: $('#update-btn'),
   };
@@ -34,9 +34,11 @@
     platform: '',
     playing: false,
     track: null,
+    cover: null,      // { key, color } : couleur dominante de la pochette du morceau en cours
+    version: null,    // { version, versions } : version des paroles affichée
     lyrics: 'idle',   // idle | loading | synced | plain | none | instrumental | error | ad
     denied: [],
-    settings: { offsetMs: 0, themeId: 'auto', customThemes: [], backdrop: 'auto', font: 'defaut', textScale: 1, trackOffsets: {} },
+    settings: { offsetMs: 0, marker: 'off', themeId: 'auto', customThemes: [], backdrop: 'auto', font: 'defaut', textScale: 1, trackOffsets: {} },
     pin: false,
     demo: null,       // { startedAt } pendant l'aperçu
     style: 'mots',    // 'mots' | 'lignes' (préférence)
@@ -59,6 +61,15 @@
   // Décalage appliqué aux paroles : latence audio globale + réglage fin de ce morceau + petite avance.
   const trackOffset = () => (state.track && state.settings.trackOffsets[state.track.key]) || 0;
   const shift = () => (state.settings.offsetMs + trackOffset()) / 1000 + (state.demo ? 0 : LEAD[viewStyle] || 0.25);
+
+  let toastTimer = 0;
+  function toast(text) {
+    els.toast.textContent = text;
+    els.toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { els.toast.hidden = true; }, 2600);
+  }
+  const fmtSeconds = (ms) => `${ms > 0 ? '+' : ms < 0 ? '−' : ''}${(Math.abs(ms) / 1000).toFixed(2).replace('.', ',')} s`;
 
   // ---- Écrans d'information ----------------------------------------------
 
@@ -211,7 +222,12 @@
     acceptPosition(ev.position, ev.state === 'playing', changed, ev.latency);
 
     if (changed) {
-      IrisTheme.forTrack(ev.track.key); // nouvelle ambiance de couleurs à chaque morceau
+      state.cover = null;
+      state.version = null;
+      // Nouvelle ambiance à chaque morceau. En mode « Pochette », c'est la couleur de l'album qui la donne
+      // (si le morceau n'a pas de pochette, par exemple dans Musique, on retombe sur le mode auto).
+      if (state.settings.themeId !== 'pochette') IrisTheme.forTrack(ev.track.key);
+      else if (!ev.track.artwork) IrisTheme.forTrack(ev.track.key, true);
       clearViews();
       state.lines = null;
       state.text = '';
@@ -220,9 +236,21 @@
     render();
   }
 
+  function onCover(ev) {
+    if (!state.track || ev.key !== state.track.key) return;
+    state.cover = ev;
+    if (state.settings.themeId === 'pochette') IrisTheme.selectColors(IrisTheme.fromColor(ev.color), true);
+    panel.refresh();
+  }
+
   function onLyrics(ev) {
     if (!state.track || ev.key !== state.track.key) return;
     state.lyrics = ev.status;
+    const prevVersion = state.version;
+    state.version = ev.versions ? { version: ev.version, versions: ev.versions } : null;
+    if (state.version && (!prevVersion || prevVersion.version !== state.version.version)) {
+      toast(state.version.versions > 1 ? `Paroles : version ${state.version.version} sur ${state.version.versions}` : 'Pas d’autre version des paroles pour ce titre');
+    }
     state.lines = ev.status === 'synced' ? ev.lines : null;
     state.text = ev.status === 'plain' ? ev.text : '';
     applyLyrics();
@@ -287,9 +315,15 @@
 
     IrisTheme.setCustom(state.settings.customThemes);
     if (state.settings.themeId !== prev.themeId || JSON.stringify(state.settings.customThemes) !== JSON.stringify(prev.customThemes) || !themeReady) {
-      IrisTheme.select(state.settings.themeId, themeReady && !silent);
+      if (state.settings.themeId === 'pochette') {
+        if (state.cover) IrisTheme.selectColors(IrisTheme.fromColor(state.cover.color), themeReady && !silent);
+        else IrisTheme.hold();
+      } else {
+        IrisTheme.select(state.settings.themeId, themeReady && !silent);
+      }
       themeReady = true;
     }
+    wordView.setMarker(state.settings.marker);
     applyBackdrop();
 
     if (s.style && s.style !== state.style) {
@@ -375,7 +409,38 @@
     setTrackOffset(trackOffset() + deltaMs);
   }
 
+  const REACTION = 0.15; // s — délai moyen entre ce qu'on entend et l'appui sur la touche
+
+  /** « Caler » : l'utilisateur appuie quand il entend une ligne commencer ; on en déduit le décalage du morceau. */
+  function tapSync() {
+    if (!state.track || state.demo || !state.lines || !state.playing) {
+      toast('Lance un morceau aux paroles synchronisées, puis appuie quand tu entends une ligne commencer');
+      return;
+    }
+    const raw = currentPosition() - REACTION; // instant réel de la ligne entendue, en tenant compte du temps de réaction
+    let best = null;
+    for (const l of state.lines) {
+      if (!l.text) continue;
+      const d = l.time - raw;
+      if (!best || Math.abs(d) < Math.abs(best.d)) best = { d, time: l.time };
+    }
+    if (!best || Math.abs(best.d) > 2.5) {
+      toast('Appuie juste au moment où une ligne commence dans la musique');
+      return;
+    }
+    const ms = Math.max(-5000, Math.min(5000, Math.round(best.d * 1000 - state.settings.offsetMs)));
+    setTrackOffset(ms);
+    toast(`Calé : ${fmtSeconds(ms)} pour ce morceau`);
+  }
+
   const panel = IrisPanel.create(els.panel, {
+    tapSync,
+    canCycle: () => !!state.track && !state.demo && state.lyrics === 'synced',
+    cycleLyrics: () => { toast('Recherche d’une autre version…'); window.iris.cycleLyrics(); },
+    lyricsVersion: () => state.version,
+    coverColor: () => (state.cover ? state.cover.color : null),
+    copyText: (t) => window.iris.copyText(t),
+    toast,
     get: () => state.settings,
     set: updateSettings,
     hasTrack: () => !!state.track && !state.demo,
@@ -400,6 +465,7 @@
     else if (e.key === '[') changeOffset(-OFFSET_STEP);
     else if (e.key === ']') changeOffset(OFFSET_STEP);
     else if (e.key === 't' || e.key === 'T') togglePanel();
+    else if (e.key === 'c' || e.key === 'C') tapSync();
     else if (e.key === 'Escape' && panel.isOpen()) togglePanel();
     else if (e.key === 'Escape' && state.demo) stopDemo();
   });
@@ -422,6 +488,7 @@
     if (!ev) return;
     if (ev.type === 'playback') onPlayback(ev);
     else if (ev.type === 'lyrics') onLyrics(ev);
+    else if (ev.type === 'cover') onCover(ev);
     else if (ev.type === 'settings') onSettings(ev.settings);
     else if (ev.type === 'update') onUpdate(ev);
   });
