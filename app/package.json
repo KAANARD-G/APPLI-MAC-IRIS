@@ -1,7 +1,7 @@
 {
   "name": "iris",
   "productName": "Iris",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Les paroles synchronisées de ta musique, en grand sur ton Mac.",
   "private": true,
   "author": "Iris",

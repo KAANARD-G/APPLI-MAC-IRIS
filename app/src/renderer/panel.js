@@ -129,7 +129,7 @@
               return r;
             })())),
         section('Synchronisation',
-          stepper('Latence audio', 'Bluetooth, AirPlay : le son arrive après la position', () => api.get().offsetMs, (ms) => api.set({ offsetMs: ms }), 50, -2000, 2000),
+          stepper('Décalage global', 'paroles en retard : mets +, en avance : mets −', () => api.get().offsetMs, (ms) => api.set({ offsetMs: ms }), 50, -2000, 2000),
           api.hasTrack() && stepper('Ce morceau', 'réglage mémorisé pour ce titre', () => api.trackOffset(), (ms) => api.setTrackOffset(ms), 50, -5000, 5000,
             h('button', { class: 'pn-btn small', type: 'button', onclick: () => { api.setTrackOffset(0); render(); }, text: 'Remettre à 0' }))),
         h('p', { class: 'pn-foot', text: 'Raccourcis : T ouvre ce panneau · M change de style · [ et ] règlent le décalage.' }));

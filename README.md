@@ -61,7 +61,7 @@ Les réglages sont enregistrés dans `settings.json` (dossier de données de l'a
 
 Spotify et Musique ne donnent la position qu'environ une fois par seconde. Iris avance avec sa propre horloge entre deux
 relevés (`shared/clock.js`), lisse les relevés en faisant plus confiance aux plus rapides, recale d'un coup en cas de saut
-ou de pause, et affiche chaque ligne 120 ms avant son horodatage (temps de lecture). Le rythme des mots d'une ligne est
+ou de pause, et affiche chaque ligne un peu avant son horodatage (0,3 s en mode mots, 0,22 s en lignes : le temps que l'animation se voie). Spotify donne parfois une position périmée, toujours en retard et jamais en avance : Iris retient donc le meilleur des derniers relevés. Le rythme des mots d'une ligne est
 déduit du rythme de la chanson elle-même. Une version LRCLIB dont la durée diffère de plus de 8 s de celle du morceau est
 écartée (ses horodatages seraient décalés). `npm test` simule 3 minutes de lecture bruitée : écart moyen de l'horloge
 ≈ 17 ms, changements de ligne à l'horodatage à ±100 ms.

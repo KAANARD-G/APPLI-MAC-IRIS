@@ -29,8 +29,36 @@ function cleanArtist(artist) {
     .trim();
 }
 
-/** Choisit la meilleure entrée de recherche : synchronisée d'abord, durée proche ensuite. */
-function pickBest(results, duration) {
+/** « Été (Remix) – Ça va ! » → « ete ca va » : minuscules, sans accents, sans ponctuation ni parenthèses. */
+function norm(s) {
+  return String(s || '')
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[([][^)\]]*[)\]]/g, ' ')
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Part de mots en commun (0 à 1) entre deux titres ou deux noms d'artistes. */
+function similarity(a, b) {
+  const ta = new Set(norm(a).split(' ').filter(Boolean));
+  const tb = new Set(norm(b).split(' ').filter(Boolean));
+  if (!ta.size || !tb.size) return 0;
+  let common = 0;
+  for (const t of ta) if (tb.has(t)) common++;
+  return common / Math.min(ta.size, tb.size);
+}
+
+/**
+ * Choisit la meilleure entrée : la bonne chanson (titre et artiste proches), synchronisée, et surtout
+ * de DURÉE la plus proche du morceau écouté. Deux versions d'une même chanson (originale, remasterisée,
+ * live, édition radio) n'ont pas les mêmes horodatages : la durée est le meilleur indice pour choisir
+ * celle qui est calée sur ce qu'on entend.
+ * who (facultatif) : { title, artist } du morceau, pour écarter les résultats qui parlent d'autre chose.
+ */
+function pickBest(results, duration, who) {
   if (!Array.isArray(results)) return null;
   let best = null;
   let bestScore = -Infinity;
@@ -39,12 +67,18 @@ function pickBest(results, duration) {
     let score = 0;
     if (r.syncedLyrics) score += 100;
     else if (r.plainLyrics) score += 40;
+    if (who && r.trackName != null) {
+      const t = similarity(who.title, r.trackName);
+      if (t < 0.5) continue; // une autre chanson
+      score += t * 40;
+      if (r.artistName != null && who.artist) score += similarity(who.artist, r.artistName) * 30;
+    }
     if (duration && Number.isFinite(r.duration)) {
       const diff = Math.abs(r.duration - duration);
-      // Une version qui dure plus de quelques secondes d'écart (intro rallongée, édition radio…) a ses
-      // horodatages décalés : mieux vaut l'ignorer que d'afficher des paroles en retard.
+      // Au-delà de quelques secondes, les horodatages sont décalés (intro rallongée, édition radio…) :
+      // mieux vaut ignorer cette version que d'afficher des paroles en retard.
       if (diff > 8) continue;
-      score += diff <= 2 ? 40 : diff <= 6 ? 15 : -diff;
+      score += diff <= 4 ? 70 - diff * 10 : 5 - diff; // plus la durée colle, mieux c'est
     }
     if (score > bestScore) {
       best = r;
@@ -87,6 +121,11 @@ function createLyricsClient({ fetch, userAgent = 'Iris', timeoutMs = TIMEOUT_MS 
     const duration = track.duration ? Math.round(track.duration) : undefined;
     const title = cleanTitle(track.title) || track.title;
     const artist = cleanArtist(track.artist) || track.artist;
+    const who = { title, artist: track.artist };
+    const candidates = [];
+    // Bon candidat : synchronisé et de la même durée (à 2 s près) que le morceau écouté.
+    const good = (r) => r && r.syncedLyrics && (!duration || !Number.isFinite(r.duration) || Math.abs(r.duration - duration) <= 2);
+    const take = (r) => { if (r) candidates.push(...(Array.isArray(r) ? r : [r])); };
 
     // 1. Correspondance exacte avec la « signature » du morceau
     let hit = await getJson('/get', {
@@ -95,19 +134,25 @@ function createLyricsClient({ fetch, userAgent = 'Iris', timeoutMs = TIMEOUT_MS 
       album_name: track.album,
       duration,
     });
-    if (hit) return hit;
+    if (good(hit)) return hit;
+    take(hit);
 
     // 2. Même chose avec titre/artiste nettoyés, sans l'album (souvent différent selon les éditions)
     if (title !== track.title || artist !== track.artist || track.album) {
       hit = await getJson('/get', { track_name: title, artist_name: artist, duration });
-      if (hit) return hit;
+      if (good(hit)) return hit;
+      take(hit);
     }
 
     // 3. Recherche : titre + artiste principal, puis texte libre avec l'artiste complet
-    //    (« Earth, Wind & Fire » ne doit pas être réduit à « Earth »)
-    hit = pickBest(await getJson('/search', { track_name: title, artist_name: artist }), duration);
-    if (hit) return hit;
-    return pickBest(await getJson('/search', { q: `${title} ${track.artist}`.trim() }), duration);
+    //    (« Earth, Wind & Fire » ne doit pas être réduit à « Earth »). On compare toutes les versions
+    //    trouvées et on garde celle dont la durée colle le mieux.
+    take(await getJson('/search', { track_name: title, artist_name: artist }));
+    let best = pickBest(candidates, duration, who);
+    if (good(best)) return best;
+    take(await getJson('/search', { q: `${title} ${track.artist}`.trim() }));
+    best = pickBest(candidates, duration, who);
+    return best;
   }
 
   return {
@@ -126,4 +171,4 @@ function createLyricsClient({ fetch, userAgent = 'Iris', timeoutMs = TIMEOUT_MS 
   };
 }
 
-module.exports = { createLyricsClient, cleanTitle, cleanArtist, pickBest, toResult };
+module.exports = { createLyricsClient, cleanTitle, cleanArtist, pickBest, toResult, norm, similarity };

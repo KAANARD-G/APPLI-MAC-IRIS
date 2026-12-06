@@ -25,7 +25,9 @@
   const APP_NAMES = { Spotify: 'Spotify', Music: 'Musique' };
   const OFFSET_STEP = 100; // ms
   const HIDE_UI_AFTER = 3200; // ms
-  const LEAD = 0.12;          // s — on affiche une ligne un poil avant son horodatage (temps de lecture + latence d'affichage)
+  // Avance (s) : on affiche un peu AVANT l'horodatage, car l'animation d'entrée d'un mot ou d'une ligne met
+  // 0,2–0,4 s à se voir, et que les lecteurs donnent leur position avec un peu de retard.
+  const LEAD = { mots: 0.3, lignes: 0.22 };
   const clock = new IrisClock.PlaybackClock();
 
   const state = {
@@ -56,7 +58,7 @@
 
   // Décalage appliqué aux paroles : latence audio globale + réglage fin de ce morceau + petite avance.
   const trackOffset = () => (state.track && state.settings.trackOffsets[state.track.key]) || 0;
-  const shift = () => (state.settings.offsetMs + trackOffset()) / 1000 + (state.demo ? 0 : LEAD);
+  const shift = () => (state.settings.offsetMs + trackOffset()) / 1000 + (state.demo ? 0 : LEAD[viewStyle] || 0.25);
 
   // ---- Écrans d'information ----------------------------------------------
 

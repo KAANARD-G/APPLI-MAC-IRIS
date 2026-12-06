@@ -124,3 +124,33 @@ test('pickBest écarte une version dont la durée diffère de plus de 8 s (horod
   assert.equal(pickBest([{ id: 1, duration: 212, syncedLyrics: '[00:01.00]x' }], 200), null);
   assert.equal(pickBest([{ id: 2, duration: 206, syncedLyrics: '[00:01.00]x' }], 200).id, 2);
 });
+
+test('similarity ignore accents, casse, ponctuation et parenthèses', () => {
+  const { similarity, norm } = require('../src/main/lyrics.js');
+  assert.equal(norm('Été (Remix) – Ça va !'), 'ete ca va');
+  assert.equal(similarity('Alors On Danse', 'alors on danse (radio edit)'), 1);
+  assert.ok(similarity('Alors On Danse', 'Papaoutai') < 0.2);
+  assert.ok(similarity('Earth, Wind & Fire', 'Earth Wind and Fire') > 0.9);
+});
+
+test('pickBest écarte une autre chanson et préfère la version de même durée', () => {
+  const who = { title: 'Alors on danse', artist: 'Stromae' };
+  const best = pickBest([
+    { id: 1, trackName: 'Papaoutai', artistName: 'Stromae', duration: 232, syncedLyrics: '[00:01.00]x' },
+    { id: 2, trackName: 'Alors on danse (Radio Edit)', artistName: 'Stromae', duration: 206, syncedLyrics: '[00:01.00]x' },
+    { id: 3, trackName: 'Alors on danse', artistName: 'Stromae', duration: 207.4, syncedLyrics: '[00:01.00]x' },
+    { id: 4, trackName: 'Alors on danse', artistName: 'Stromae', duration: 215, syncedLyrics: '[00:01.00]x' },
+  ], 207, who);
+  assert.equal(best.id, 3);
+});
+
+test('find : compare plusieurs versions et garde celle dont la durée colle', async () => {
+  const fetch = fakeFetch((path) => {
+    if (path === '/get') return { id: 1, trackName: 'Chanson', artistName: 'Alice', duration: 230, syncedLyrics: '[00:01.00]A\n[00:02.00]B' }; // version trop longue
+    if (path === '/search') return [{ id: 2, trackName: 'Chanson', artistName: 'Alice', duration: 200.5, syncedLyrics: '[00:03.00]C\n[00:04.00]D' }];
+    return null;
+  });
+  const res = await createLyricsClient({ fetch }).find(track);
+  assert.equal(res.status, 'synced');
+  assert.equal(res.lines[0].text, 'C');
+});

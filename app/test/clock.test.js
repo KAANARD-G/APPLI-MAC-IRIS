@@ -32,7 +32,7 @@ class NaiveClock {
  * 450 ms) ; la position est lue plus ou moins tôt pendant l'appel ; le poller la corrige de la moitié
  * du temps de réponse. On mesure l'écart entre la position affichée (60 images/s) et la vraie.
  */
-function simulate(clock, seed, { bias = 0 } = {}) {
+function simulate(clock, seed, { bias = 0, stale = 0 } = {}) {
   const rand = rng(seed);
   const trueAt = (t) => 5 + t; // la musique démarre à 5 s et avance à vitesse normale
   const polls = [];
@@ -40,9 +40,10 @@ function simulate(clock, seed, { bias = 0 } = {}) {
     const latency = 0.08 + rand() * rand() * 0.37; // surtout court, parfois long
     const readAt = s + latency * (0.2 + rand() * 0.4); // la position est lue au début de l'appel
     const arrive = s + latency;
-    polls.push({ arrive, latency, position: trueAt(readAt) + bias + latency / 2 });
+    polls.push({ arrive, latency, position: trueAt(readAt) + bias + latency / 2 - rand() * stale });
   }
   let sumSq = 0;
+  let sum = 0;
   let n = 0;
   let max = 0;
   let p = 0;
@@ -56,10 +57,11 @@ function simulate(clock, seed, { bias = 0 } = {}) {
     if (now < 10) continue; // on laisse l'horloge se mettre en route
     const err = clock.position(now) - trueAt(now) - bias;
     sumSq += err * err;
+    sum += err;
     n++;
     max = Math.max(max, Math.abs(err));
   }
-  return { rms: Math.sqrt(sumSq / n), max };
+  return { rms: Math.sqrt(sumSq / n), max, mean: sum / n };
 }
 
 test('l’horloge filtrée est plus précise que la méthode précédente', () => {
@@ -112,7 +114,7 @@ test('un décalage constant du lecteur est conservé tel quel (c’est le régla
 
 test('les paroles changent de ligne à l’horodatage, à ±100 ms près (mesure de bout en bout)', () => {
   const { findActiveIndex } = require('../../shared/lrc.js');
-  const LEAD = 0.12; // même avance que dans app.js
+  const LEAD = 0.3; // avance appliquée en mode « mots » dans app.js
   const times = Array.from({ length: 50 }, (_, i) => 8 + i * 3.1);
   const worst = { early: 0, late: 0 };
   let total = 0;
@@ -149,5 +151,34 @@ test('les paroles changent de ligne à l’horodatage, à ±100 ms près (mesure
   assert.ok(count > 300);
   assert.ok(Math.abs(total / count + LEAD) < 0.05, 'en moyenne, la ligne apparaît avec l’avance prévue');
   assert.ok(worst.late < 0.05, 'jamais de retard sensible');
-  assert.ok(worst.early > -0.3, 'jamais plus de 300 ms d’avance');
+  assert.ok(worst.early > -0.45, 'jamais plus de 450 ms d’avance');
+});
+
+test('un lecteur qui renvoie une position périmée (Spotify) ne met plus les paroles en retard', () => {
+  // La position rapportée est en retard de 0 à 0,8 s, au hasard, à chaque relevé.
+  let naive = 0;
+  let filtered = 0;
+  let worst = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    naive += simulate(new NaiveClock(), seed, { stale: 0.8 }).mean;
+    const r = simulate(new PlaybackClock(), seed, { stale: 0.8 });
+    filtered += r.mean;
+    worst = Math.min(worst, r.mean);
+  }
+  console.log(`  position périmée (0–0,8 s) : retard moyen avant ${(naive / 20 * 1000).toFixed(0)} ms → après ${(filtered / 20 * 1000).toFixed(0)} ms`);
+  assert.ok(naive / 20 < -0.3, 'sans correction, les paroles sont nettement en retard');
+  assert.ok(filtered / 20 > -0.15, 'avec la correction, le retard est réduit des deux tiers');
+});
+
+test('un retour en arrière dans le morceau est suivi, même de moins d’une seconde et demie', () => {
+  const c = new PlaybackClock();
+  c.accept(50, true, { now: 0, rtt: 0.1, reset: true });
+  let now = 0;
+  for (let i = 0; i < 4; i++) { now += 0.9; c.accept(50 + now, true, { now, rtt: 0.1 }); }
+  // l'utilisateur recule de 1 s : au bout de quelques relevés, l'horloge doit l'avoir suivi
+  for (let i = 0; i < 14; i++) { now += 0.9; c.accept(50 + now - 1, true, { now, rtt: 0.1 }); }
+  assert.ok(Math.abs(c.position(now) - (50 + now - 1)) < 0.15);
+  // un grand retour en arrière recale tout de suite
+  now += 0.9; c.accept(10, true, { now, rtt: 0.1 });
+  assert.ok(Math.abs(c.position(now) - 10) < 1e-9);
 });
