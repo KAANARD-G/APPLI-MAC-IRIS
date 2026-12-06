@@ -73,7 +73,7 @@ function harness({ current = '1.0.0', rel = release(), body = Buffer.from('hello
     userAgent: 'Iris/test',
     fetch: async (url) => {
       calls.urls.push(url);
-      if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify(rel), { status: 200 });
+      if (url.startsWith('https://api.github.com/')) return new Response(JSON.stringify(Array.isArray(rel) ? rel : [rel]), { status: 200 });
       return new Response(body, { status: 200 });
     },
     spawn: (cmd, args) => { calls.spawn = { cmd, args }; },
@@ -136,7 +136,7 @@ test('sans installation possible (app non installée), install n’écrit rien',
   const states = [];
   const u = createUpdater({
     repo: REPO, currentVersion: '1.0.0', canInstall: false,
-    fetch: async () => new Response(JSON.stringify(release()), { status: 200 }),
+    fetch: async () => new Response(JSON.stringify([release()]), { status: 200 }),
     spawn: () => assert.fail('ne doit pas lancer de script'),
     quit: () => assert.fail('ne doit pas quitter'),
     onState: (s) => states.push(s),
@@ -144,4 +144,18 @@ test('sans installation possible (app non installée), install n’écrit rien',
   await u.check();
   await u.install();
   assert.equal(states.at(-1).state, 'error');
+});
+
+test('check propose la plus récente release prête quand la dernière n’a pas encore son .dmg', async () => {
+  const building = release({ tag_name: 'v1.3.0', assets: [] });
+  const ready = release({ tag_name: 'v1.2.0' });
+  const h = harness({ current: '1.0.0', rel: [building, ready] });
+  const r = await h.updater.check();
+  assert.equal(r.state, 'available');
+  assert.equal(r.version, '1.2.0');
+  // dès que le .dmg de la 1.3.0 est là, c'est elle qui est proposée
+  const both = harness({ current: '1.0.0', rel: [release({ tag_name: 'v1.3.0' }), ready] });
+  assert.equal((await both.updater.check()).version, '1.3.0');
+  // rien de prêt et plus récent : « à jour », sans erreur
+  assert.equal((await harness({ current: '1.2.0', rel: [building, ready] }).updater.check()).state, 'none');
 });

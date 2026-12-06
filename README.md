@@ -122,6 +122,9 @@ compilation sans publier : onglet **Actions › Compiler l'app macOS › Run wor
 
 ### Mises à jour de l'app installée
 
+Iris lit les 10 dernières releases et propose la plus récente **dont le .dmg est déjà prêt** : pendant que GitHub compile
+une version qui vient d'être publiée, l'app ne répond donc plus à tort « Iris est à jour ».
+
 Iris vérifie les Releases GitHub 8 s après son lancement, puis toutes les 6 h (et à la demande :
 menu **Iris › Rechercher les mises à jour…**). Si une version plus récente existe, un bandeau propose
 **Mettre à jour** : l'app télécharge le `.dmg`, contrôle sa taille et son empreinte SHA-256, se ferme,

@@ -126,7 +126,10 @@ function createUpdater(deps) {
   async function check({ silent = false } = {}) {
     if (busy) return release ? { state: 'available', version: release.version } : { state: 'none' };
     try {
-      const res = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      // On lit les dernières releases (pas seulement « latest ») : pendant que GitHub compile le .dmg d'une
+      // version qui vient d'être publiée, elle n'a pas encore son fichier. On propose alors la plus récente
+      // qui est prête, au lieu de répondre à tort « Iris est à jour ».
+      const res = await fetch(`https://api.github.com/repos/${repo}/releases?per_page=10`, {
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': deps.userAgent || 'Iris' },
       });
       if (res.status === 404) {
@@ -134,7 +137,12 @@ function createUpdater(deps) {
         return { state: 'none' };
       }
       if (!res.ok) throw new Error(`GitHub ${res.status}`);
-      const parsed = parseRelease(await res.json(), repo);
+      const list = await res.json();
+      let parsed = null;
+      for (const item of Array.isArray(list) ? list : []) {
+        const r = parseRelease(item, repo);
+        if (r && (!parsed || compareVersions(r.version, parsed.version) === 1)) parsed = r;
+      }
       if (!parsed || compareVersions(parsed.version, currentVersion) !== 1) {
         release = null;
         emit({ state: 'none', silent });
