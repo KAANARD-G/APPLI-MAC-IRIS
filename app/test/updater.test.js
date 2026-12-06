@@ -17,7 +17,7 @@ function release(over = {}, assetOver = {}) {
     draft: false,
     prerelease: false,
     body: 'Nouveautés',
-    assets: [{ name: ASSET_NAME, size: 5, browser_download_url: URL_OK, digest: null, ...assetOver }],
+    assets: [{ name: ASSET_NAME, size: 5, browser_download_url: URL_OK, digest: `sha256:${'b'.repeat(64)}`, ...assetOver }],
     ...over,
   };
 }
@@ -34,13 +34,14 @@ test('parseRelease accepte une Release valide de ce dépôt', () => {
   const r = parseRelease(release(), REPO);
   assert.equal(r.version, '1.2.0');
   assert.equal(r.size, 5);
-  assert.equal(r.sha256, null);
+  assert.equal(r.sha256, 'b'.repeat(64));
 });
 
 test('parseRelease lit l’empreinte sha256 fournie par GitHub', () => {
   const sha = 'a'.repeat(64);
   assert.equal(parseRelease(release({}, { digest: `sha256:${sha}` }), REPO).sha256, sha);
-  assert.equal(parseRelease(release({}, { digest: 'md5:abc' }), REPO).sha256, null);
+  assert.equal(parseRelease(release({}, { digest: 'md5:abc' }), REPO), null);
+  assert.equal(parseRelease(release({}, { digest: null }), REPO), null);
 });
 
 test('parseRelease refuse brouillons, préversions, fichiers d’un autre dépôt ou hors https', () => {

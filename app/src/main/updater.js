@@ -64,12 +64,14 @@ function parseRelease(json, repo) {
   const size = Number(asset.size);
   if (!Number.isFinite(size) || size <= 0) return null;
 
+  // L'empreinte sha256 fournie par GitHub est obligatoire : sans elle, rien ne prouve que le fichier est intact.
   const digest = /^sha256:([0-9a-f]{64})$/i.exec(String(asset.digest || ''));
+  if (!digest) return null;
   return {
     version: tag.replace(/^v/, ''),
     url: url.href,
     size,
-    sha256: digest ? digest[1].toLowerCase() : null,
+    sha256: digest[1].toLowerCase(),
     notes: typeof json.body === 'string' ? json.body.slice(0, 1500) : '',
   };
 }
@@ -86,7 +88,11 @@ if hdiutil attach "$DMG" -nobrowse -readonly -quiet -mountpoint "$MNT"; then
   SRC="$MNT/Iris.app"
   NEW="$APP.maj.$$"
   OLD="$APP.ancienne.$$"
-  if [ -d "$SRC" ] && ditto "$SRC" "$NEW" && xattr -cr "$NEW" && mv "$APP" "$OLD"; then
+  # On ne remplace l'app que si la copie est bien un Iris.app dont la signature est intacte.
+  if [ -d "$SRC" ] && ditto "$SRC" "$NEW" && xattr -cr "$NEW" \\
+     && /usr/bin/codesign --verify --deep --strict "$NEW" \\
+     && [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$NEW/Contents/Info.plist" 2>/dev/null)" = "app.irislyrics.mac" ] \\
+     && mv "$APP" "$OLD"; then
     if mv "$NEW" "$APP"; then OK=1; rm -rf "$OLD"; else mv "$OLD" "$APP"; fi
   fi
   rm -rf "$NEW"
@@ -176,7 +182,7 @@ function createUpdater(deps) {
       await pipeline(source, fs.createWriteStream(dmg, { mode: 0o600 }));
 
       if (received !== release.size) throw new Error('taille inattendue');
-      if (release.sha256 && hash.digest('hex') !== release.sha256) throw new Error('empreinte incorrecte');
+      if (hash.digest('hex') !== release.sha256) throw new Error('empreinte incorrecte');
 
       const script = path.join(dir, 'installer.sh');
       fs.writeFileSync(script, INSTALL_SCRIPT, { mode: 0o700 });

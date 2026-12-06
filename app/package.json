@@ -1,7 +1,7 @@
 {
   "name": "iris",
   "productName": "Iris",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Les paroles synchronisées de ta musique, en grand sur ton Mac.",
   "private": true,
   "author": "Iris",
@@ -15,5 +15,8 @@
   "devDependencies": {
     "electron": "45.5.0",
     "electron-builder": "26.18.0"
+  },
+  "overrides": {
+    "tar": "8.1.3"
   }
 }
