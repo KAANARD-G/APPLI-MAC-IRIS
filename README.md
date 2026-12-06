@@ -32,6 +32,17 @@ ou une image fixe. Le défilement des paroles utilise un ressort (voir [`shared/
 - **Affichage** : la position est estimée à chaque frame entre deux relevés, ce qui donne une animation
   fluide. Un décalage réglable (boutons − / + ou touches `[` / `]`) compense les écarts éventuels.
 
+## Styles d'affichage
+
+Deux mises en page des paroles, au choix (menu **Affichage**, ou touche `M`, ou ⌘1 / ⌘2) :
+
+- **Mot par mot** (par défaut) : le mot chanté apparaît en très grand, les précédents rapetissent et
+  s'empilent au-dessus, puis tout s'envole à la ligne suivante ([`kinetic-view.js`](shared/kinetic-view.js)).
+- **En lignes** : lignes de tailles variées, inclinées et décalées, la ligne chantée se remplit
+  ([`lyrics-view.js`](shared/lyrics-view.js)). C'est aussi l'affichage des paroles non synchronisées.
+
+À chaque nouveau morceau, les couleurs changent ([`theme.js`](shared/theme.js)).
+
 ## Développer
 
 Prérequis : Node.js 22+. L'app elle-même ne se lance en vrai que sur macOS.

@@ -7,9 +7,9 @@
   const demoEl = document.getElementById('demo-lyrics');
   const progressEl = document.getElementById('demo-progress');
 
-  if (demoEl && window.IrisLyricsView) {
-    const view = new IrisLyricsView(demoEl);
-    view.setMotion('collage');
+  if (demoEl && window.IrisKineticView) {
+    // Même rendu « mot par mot » que l'app : un mot géant à la fois, les précédents s'empilent au-dessus.
+    const view = new IrisKineticView(demoEl);
     if (window.IrisBackdrop) {
       IrisBackdrop.mountAll();
       view.onActive = () => IrisBackdrop.pulse(0.45);

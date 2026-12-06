@@ -81,6 +81,36 @@
     '}',
   ].join('\n');
 
+  // Variante « aura » : fond presque uni, quelques grands halos de couleur qui dérivent et battent.
+  // Plus sobre que la soie : c'est le décor du mode « mot par mot ».
+  const FRAG_AURA = [
+    '#ifdef GL_FRAGMENT_PRECISION_HIGH',
+    'precision highp float;',
+    '#else',
+    'precision mediump float;',
+    '#endif',
+    'uniform vec2 uRes;uniform float uTime;uniform float uPulse;',
+    'uniform vec3 uC0;uniform vec3 uC1;uniform vec3 uC2;uniform vec3 uC3;uniform vec3 uC4;',
+    'float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
+    'void main(){',
+    '  vec2 uv=gl_FragCoord.xy/uRes;',
+    '  vec2 p=uv-.5;p.x*=uRes.x/uRes.y;',
+    '  float t=uTime*.09;',
+    '  vec2 a=vec2(sin(t*1.1)*.62,cos(t*.8)*.32);',
+    '  vec2 b=vec2(cos(t*.9+2.)*.66,sin(t*1.2+1.)*.36);',
+    '  vec2 c=vec2(sin(t*.7+4.)*.42,cos(t*1.05+3.)*.45);',
+    '  float ga=exp(-dot(p-a,p-a)*2.6);',
+    '  float gb=exp(-dot(p-b,p-b)*3.4);',
+    '  float gc=exp(-dot(p-c,p-c)*4.2);',
+    '  vec3 col=mix(uC0*.42,uC1*.58,uv.y*.7+.15);',      // fond profond, un peu plus clair en haut
+    '  col+=uC1*ga*.5+uC3*gb*.3+uC2*gc*.42;',
+    '  col+=uC3*uPulse*.1*(ga+gb);',                       // petit battement à chaque nouveau mot
+    '  col*=1.-.5*dot(uv-.5,uv-.5)*2.;',
+    '  col+=(hash(gl_FragCoord.xy+fract(uTime))-.5)/200.;',
+    '  gl_FragColor=vec4(col,1.);',
+    '}',
+  ].join('\n');
+
   const FALLBACK = { '--violet': '#443d73', '--indigo': '#494991', '--slate': '#5c749f', '--steel': '#8299bb', '--frost': '#dae1ec' };
   const NAMES = ['--violet', '--indigo', '--slate', '--steel', '--frost'];
 
@@ -159,6 +189,7 @@
       this.pulseV = 0;
       this.acc = 0;
       this.pal = lastPalette;
+      this.kind = host.getAttribute('data-gl') === 'aura' ? 'aura' : 'silk';
       this.still = reduceMotion();
       this.dead = false;
 
@@ -201,7 +232,7 @@
       const gl = this.gl;
       const prog = gl.createProgram();
       gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
-      gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
+      gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, this.kind === 'aura' ? FRAG_AURA : FRAG));
       gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
       gl.useProgram(prog);
@@ -220,6 +251,15 @@
       };
       this.prog = prog;
       this.setPalette(this.pal || palette());
+    }
+
+    /** 'silk' (soie nacrée) ou 'aura' (halos de couleur, plus sobre). */
+    setKind(kind) {
+      const k = kind === 'aura' ? 'aura' : 'silk';
+      if (k === this.kind || this.dead) return;
+      this.kind = k;
+      this.host.setAttribute('data-gl', k);
+      try { this._init(); this.draw(0); } catch (_) { this._fail(); }
     }
 
     /** pal : cinq couleurs [r, g, b] (0–1), de la plus sombre à la plus claire. */
@@ -302,6 +342,10 @@
     },
     pulse(amount) {
       for (const inst of instances) inst.pulse(amount == null ? 0.5 : amount);
+    },
+    /** Change le décor de tous les fonds : 'silk' ou 'aura'. */
+    setKind(kind) {
+      for (const inst of instances) inst.setKind(kind);
     },
     /** Change les couleurs de tous les fonds (utilisé par IrisTheme pendant la transition). */
     setPalette(pal) {

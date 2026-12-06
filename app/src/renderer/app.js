@@ -7,10 +7,14 @@
   'use strict';
 
   const $ = (sel) => document.querySelector(sel);
-  const view = new IrisLyricsView($('#lyrics'));
-  view.setMotion('collage'); // tailles de mots variées, lignes qui s'inclinent et se déplacent
+  // Deux affichages : « mots » (cinétique, un mot géant à la fois) et « lignes » (collage).
+  const lineView = new IrisLyricsView($('#lyrics'));
+  lineView.setMotion('collage'); // tailles de mots variées, lignes qui s'inclinent et se déplacent
+  const wordView = new IrisKineticView($('#kinetic'));
+  let view = wordView;
+  let viewStyle = 'mots';
   IrisBackdrop.mountAll();
-  view.onActive = () => IrisBackdrop.pulse(0.45); // le fond « bat » à chaque nouvelle ligne
+  for (const v of [lineView, wordView]) v.onActive = () => IrisBackdrop.pulse(0.45); // le fond « bat » à chaque ligne
   const els = {
     now: $('#now'), cover: $('#cover'), title: $('#title'), artist: $('#artist'), chip: $('#chip'),
     offset: $('#offset'), pin: $('#pin'), progress: $('#progress'),
@@ -36,6 +40,9 @@
     offsetMs: 0,
     pin: false,
     demo: null,       // { startedAt } pendant l'aperçu
+    style: 'mots',    // 'mots' | 'lignes' (préférence)
+    lines: null,      // paroles synchronisées du morceau en cours
+    text: '',         // paroles non synchronisées
   };
 
   // ---- Position ---------------------------------------------------------
@@ -201,7 +208,7 @@
       state.playing = false;
       state.denied = ev.denied || [];
       state.lyrics = 'idle';
-      if (wasActive) view.clear();
+      if (wasActive) clearViews();
       render();
       return;
     }
@@ -215,7 +222,9 @@
 
     if (changed) {
       IrisTheme.forTrack(ev.track.key); // nouvelle ambiance de couleurs à chaque morceau
-      view.clear();
+      clearViews();
+      state.lines = null;
+      state.text = '';
       state.lyrics = ev.track.isAd ? 'ad' : 'loading';
     }
     render();
@@ -224,16 +233,51 @@
   function onLyrics(ev) {
     if (!state.track || ev.key !== state.track.key) return;
     state.lyrics = ev.status;
-    const t = currentPosition() + state.offsetMs / 1000;
-    if (ev.status === 'synced') view.setSynced(ev.lines, t);
-    else if (ev.status === 'plain') view.setPlain(ev.text);
-    else view.clear();
+    state.lines = ev.status === 'synced' ? ev.lines : null;
+    state.text = ev.status === 'plain' ? ev.text : '';
+    applyLyrics();
     render();
+  }
+
+  // ---- Choix de l'affichage ---------------------------------------------------
+
+  function clearViews() {
+    lineView.clear();
+    wordView.clear();
+  }
+
+  /** Le texte non synchronisé ne se prête pas au mot par mot : on affiche alors des lignes. */
+  function effectiveStyle() {
+    return state.lyrics === 'plain' && !state.demo ? 'lignes' : state.style;
+  }
+
+  function switchView(style) {
+    if (style === viewStyle) return false;
+    viewStyle = style;
+    (style === 'lignes' ? wordView : lineView).clear();
+    view = style === 'lignes' ? lineView : wordView;
+    document.body.dataset.style = style;
+    IrisBackdrop.setKind(style === 'lignes' ? 'silk' : 'aura'); // soie nacrée pour les lignes, halos pour les mots
+    return true;
+  }
+
+  /** Remet les paroles courantes dans l'affichage actif (changement de style, nouvelles paroles). */
+  function applyLyrics() {
+    switchView(effectiveStyle());
+    const t = currentPosition() + state.offsetMs / 1000;
+    if (state.demo) view.setSynced(IrisLrc.parseLrc(IrisDemo.lrc), t);
+    else if (state.lines) view.setSynced(state.lines, t);
+    else if (state.text) lineView.setPlain(state.text);
+    else clearViews();
   }
 
   function onSettings(s) {
     state.offsetMs = s.offsetMs || 0;
     state.pin = !!s.alwaysOnTop;
+    if (s.style && s.style !== state.style) {
+      state.style = s.style;
+      applyLyrics();
+    }
     render();
   }
 
@@ -280,13 +324,13 @@
 
   function startDemo() {
     state.demo = { startedAt: performance.now() };
-    view.setSynced(IrisLrc.parseLrc(IrisDemo.lrc), 0);
+    applyLyrics();
     render();
   }
 
   function stopDemo() {
     state.demo = null;
-    view.clear();
+    clearViews();
     render();
   }
 
@@ -305,7 +349,8 @@
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === '[') changeOffset(-OFFSET_STEP);
+    if (e.key === 'm' || e.key === 'M') window.iris.setSettings({ style: state.style === 'mots' ? 'lignes' : 'mots' });
+    else if (e.key === '[') changeOffset(-OFFSET_STEP);
     else if (e.key === ']') changeOffset(OFFSET_STEP);
     else if (e.key === 'Escape' && state.demo) stopDemo();
   });

@@ -98,6 +98,16 @@ function setPin(value) {
   send({ type: 'settings', settings: settings.get() });
 }
 
+function setStyle(value) {
+  const style = value === 'lignes' ? 'lignes' : 'mots';
+  settings.update({ style });
+  if (menu) {
+    const item = menu.getMenuItemById('style-' + style);
+    if (item) item.checked = true;
+  }
+  send({ type: 'settings', settings: settings.get() });
+}
+
 // ---- Mises à jour --------------------------------------------------------
 
 // Reçoit les états du module updater : bandeau dans la fenêtre, et boîtes de dialogue pour une
@@ -168,6 +178,9 @@ function buildMenu() {
           click: (item) => setPin(item.checked),
         },
         { type: 'separator' },
+        { id: 'style-mots', label: 'Paroles mot par mot', type: 'radio', accelerator: 'CmdOrCtrl+1', checked: settings.get().style === 'mots', click: () => setStyle('mots') },
+        { id: 'style-lignes', label: 'Paroles en lignes', type: 'radio', accelerator: 'CmdOrCtrl+2', checked: settings.get().style === 'lignes', click: () => setStyle('lignes') },
+        { type: 'separator' },
         { role: 'zoomIn', label: 'Agrandir le texte' },
         { role: 'zoomOut', label: 'Réduire le texte' },
         { role: 'resetZoom', label: 'Taille réelle' },
@@ -232,6 +245,7 @@ function registerIpc() {
   ipcMain.handle('iris:setSettings', (event, partial) => {
     if (!isTrusted(event)) return null;
     if (partial && typeof partial === 'object' && 'alwaysOnTop' in partial) setPin(partial.alwaysOnTop);
+    if (partial && typeof partial === 'object' && 'style' in partial) setStyle(partial.style);
     return settings.update(partial);
   });
 

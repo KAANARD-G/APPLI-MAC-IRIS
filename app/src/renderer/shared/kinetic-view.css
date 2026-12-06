@@ -1,0 +1,113 @@
+/*
+ * Iris — paroles cinétiques (voir kinetic-view.js).
+ * Toutes les tailles sont en unités de conteneur (cqw / cqh / cqmin) : le même rendu sert pour la
+ * fenêtre de l'app et pour la démo du site.
+ */
+.kv {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  font-family: var(--font-display);
+  color: var(--text);
+}
+
+.kv-stage, .kl { position: absolute; inset: 0; }
+
+/* Un mot : placé au centre, déplacé / tourné / réduit par des variables (--x --y --s --r) que le JS
+ * recalcule à chaque nouveau mot. Les transitions à ressort font tout le mouvement. */
+.kw {
+  --x: 0cqw; --y: 0cqh; --s: 1; --r: 0deg; --o: 1; --b: 0px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max-content;
+  padding: 0.1em 0.06em;
+  font-size: min(calc(var(--h, 24) * 1cqmin), calc(var(--w, 24) * 1cqw));
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+  translate: calc(-50% + var(--x)) calc(-50% + var(--y));
+  scale: var(--s);
+  rotate: var(--r);
+  opacity: var(--o);
+  filter: blur(var(--b));
+  transition:
+    translate 0.8s var(--ease-spring),
+    scale 0.7s var(--ease-spring),
+    rotate 0.8s var(--ease-spring),
+    opacity 0.45s var(--ease-out),
+    filter 0.5s var(--ease-out);
+  will-change: translate, scale, rotate, opacity, filter;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  background-repeat: no-repeat;
+}
+
+/* Mot déjà chanté ou à venir : dégradé plein */
+.kw.is-past, .kw.is-far {
+  background-image: linear-gradient(100deg, var(--c1), var(--c2));
+  background-size: 100% 100%;
+}
+
+/* Mot en cours : se remplit au fil du chant, sur une base atténuée */
+.kw.is-hero, .kw.is-wait {
+  background-image:
+    linear-gradient(var(--c1), var(--c1)),
+    linear-gradient(rgba(243, 245, 250, 0.26), rgba(243, 245, 250, 0.26));
+  background-size: calc(var(--wp, 0) * 100%) 100%, 100% 100%;
+}
+
+/* Traînée floue à l'arrivée du mot (copie du texte qui glisse et s'efface) */
+.kw.is-hero::after {
+  content: attr(data-t);
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: inherit;
+  color: var(--c1);
+  pointer-events: none;
+  animation: kw-trail 0.7s var(--ease-out) both;
+}
+
+@keyframes kw-trail {
+  from { opacity: 0.7; translate: -0.32em 0.02em; filter: blur(16px); }
+  to { opacity: 0; translate: 0 0; filter: blur(5px); }
+}
+
+/* Une ligne qui se termine : tout s'envole doucement vers le haut */
+.kl {
+  transition: opacity 0.6s var(--ease-out), translate 0.9s var(--ease-out), filter 0.6s var(--ease-out);
+}
+.kl.is-gone {
+  opacity: 0;
+  translate: 0 -7cqh;
+  filter: blur(10px);
+  pointer-events: none;
+}
+
+/* Interlude : trois points qui s'allument */
+.kd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4cqmin;
+}
+.kd i {
+  width: 2.6cqmin;
+  height: 2.6cqmin;
+  border-radius: 50%;
+  background: rgba(243, 245, 250, 0.5);
+  opacity: 0.35;
+  scale: 0.8;
+  transition: opacity 0.5s var(--ease-out), scale 0.5s var(--ease-spring), background-color 0.5s;
+}
+.kd i.on { opacity: 1; scale: 1.15; background: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kw { transition-duration: 0.01ms !important; filter: none !important; rotate: none !important; }
+  .kw.is-hero::after { animation: none; display: none; }
+  .kl { transition-duration: 0.01ms !important; }
+}

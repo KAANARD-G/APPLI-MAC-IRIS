@@ -135,8 +135,11 @@ body.ui-hidden .tools:hover, .tools:focus-within { opacity: 1; }
 /* ---- Contenu ----------------------------------------------------------- */
 
 .main { position: absolute; inset: 0; z-index: 2; }
-#lyrics { transition: opacity 0.6s ease; }
-body[data-view="stage"] #lyrics { opacity: 0; pointer-events: none; }
+#lyrics, #kinetic { transition: opacity 0.6s ease; }
+body[data-view="stage"] #lyrics, body[data-view="stage"] #kinetic { opacity: 0; pointer-events: none; }
+/* un seul des deux affichages est visible, selon le style choisi */
+#kinetic { position: absolute; inset: 0; }
+body[data-style="lignes"] #kinetic, body:not([data-style="lignes"]) #lyrics { display: none; }
 
 .stage {
   position: absolute;

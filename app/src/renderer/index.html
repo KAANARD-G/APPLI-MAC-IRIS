@@ -8,11 +8,12 @@
   <link rel="stylesheet" href="shared/tokens.css">
   <link rel="stylesheet" href="shared/backdrop.css">
   <link rel="stylesheet" href="shared/lyrics-view.css">
+  <link rel="stylesheet" href="shared/kinetic-view.css">
   <link rel="stylesheet" href="app.css">
 </head>
 <body data-view="stage" data-stage="idle">
   <div class="app">
-    <div class="bd" data-gl aria-hidden="true">
+    <div class="bd" data-gl="aura" aria-hidden="true">
       <i class="bd-blob b1"></i><i class="bd-blob b2"></i><i class="bd-blob b3"></i><i class="bd-blob b4"></i><i class="bd-blob b5"></i>
     </div>
 
@@ -42,6 +43,7 @@
     </header>
 
     <main class="main">
+      <div id="kinetic" role="region" aria-label="Paroles"></div>
       <div id="lyrics" role="region" aria-label="Paroles"></div>
 
       <section class="stage" id="stage" aria-live="polite">
@@ -65,6 +67,7 @@
   <script src="shared/backdrop.js"></script>
   <script src="shared/theme.js"></script>
   <script src="shared/lyrics-view.js"></script>
+  <script src="shared/kinetic-view.js"></script>
   <script src="shared/demo.js"></script>
   <script src="app.js"></script>
 </body>

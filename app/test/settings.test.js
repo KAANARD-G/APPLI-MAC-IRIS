@@ -10,6 +10,8 @@ const { createSettings, sanitize, DEFAULTS } = require('../src/main/settings.js'
 test('sanitize ne garde que les clés connues et valides', () => {
   assert.deepEqual(sanitize({ alwaysOnTop: true, offsetMs: 300, evil: 'x' }), { alwaysOnTop: true, offsetMs: 300 });
   assert.deepEqual(sanitize({ alwaysOnTop: 'oui', offsetMs: Infinity }), {});
+  assert.deepEqual(sanitize({ style: 'lignes' }), { style: 'lignes' });
+  assert.deepEqual(sanitize({ style: 'inconnu' }), {});
   assert.deepEqual(sanitize({ offsetMs: 99999 }), {});
   assert.deepEqual(sanitize(null), {});
   assert.deepEqual(sanitize('texte'), {});
@@ -21,7 +23,7 @@ test('les préférences sont conservées d’une exécution à l’autre', () =>
     const first = createSettings(dir);
     assert.deepEqual(first.get(), DEFAULTS);
     first.update({ alwaysOnTop: true, offsetMs: -200 });
-    assert.deepEqual(createSettings(dir).get(), { alwaysOnTop: true, offsetMs: -200 });
+    assert.deepEqual(createSettings(dir).get(), { ...DEFAULTS, alwaysOnTop: true, offsetMs: -200 });
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

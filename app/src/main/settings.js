@@ -5,11 +5,13 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const DEFAULTS = { alwaysOnTop: false, offsetMs: 0 };
+const STYLES = ['mots', 'lignes'];
+const DEFAULTS = { alwaysOnTop: false, offsetMs: 0, style: 'mots' };
 
 const VALIDATORS = {
   alwaysOnTop: (v) => typeof v === 'boolean',
   offsetMs: (v) => Number.isFinite(v) && Math.abs(v) <= 10000,
+  style: (v) => STYLES.includes(v),
 };
 
 /** Ne garde que les clés connues et valides (les valeurs viennent du processus de rendu). */
@@ -47,4 +49,4 @@ function createSettings(dir) {
   };
 }
 
-module.exports = { createSettings, sanitize, DEFAULTS };
+module.exports = { createSettings, sanitize, DEFAULTS, STYLES };
