@@ -129,3 +129,9 @@
   .kw.is-hero::after { animation: none; display: none; }
   .kl { transition-duration: 0.01ms !important; }
 }
+
+/* Mode économe (auto si l'écran peine) : pas de flou animé ni de traînée, seulement des transformations et de l'opacité */
+html[data-perf="lite"] .kw { filter: none; will-change: translate, scale, rotate, opacity; transition: translate 0.8s var(--ease-spring), scale 0.7s var(--ease-spring), rotate 0.8s var(--ease-spring), opacity 0.45s var(--ease-out); }
+html[data-perf="lite"] .kw.is-hero::after { display: none; }
+html[data-perf="lite"] .kl.is-gone { filter: none; }
+html[data-perf="lite"] .kl { transition: opacity 0.6s var(--ease-out), translate 0.9s var(--ease-out); }

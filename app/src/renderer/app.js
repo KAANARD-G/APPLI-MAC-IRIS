@@ -183,10 +183,50 @@
   // ---- Boucle d'animation -------------------------------------------------
 
   let rafId = 0;
+  let lastFrame = 0;
 
-  function frame() {
+  // Suivi de fluidité : fps et pire image sur ~1 s ; si l'écran peine, on bascule seul en mode économe.
+  const perf = { n: 0, sum: 0, worst: 0, slow: 0, fps: 0, wst: 0, lite: false, hud: null };
+
+  function setLite(on) {
+    perf.lite = on;
+    document.documentElement.dataset.perf = on ? 'lite' : 'full';
+    IrisBackdrop.setQuality(on);
+  }
+
+  function trackPerf(dt) {
+    if (dt > 250) return; // pause / onglet caché : on ignore
+    perf.n++; perf.sum += dt; perf.worst = Math.max(perf.worst, dt);
+    if (perf.sum < 1000) return;
+    perf.fps = Math.round((perf.n * 1000) / perf.sum);
+    perf.wst = Math.round(perf.worst);
+    // moins de 45 fps pendant 3 secondes d'affilée → mode économe
+    perf.slow = perf.fps < 45 ? perf.slow + 1 : 0;
+    if (!perf.lite && perf.slow >= 3) setLite(true);
+    if (perf.hud) perf.hud.textContent = `${perf.fps} fps · pire ${perf.wst} ms · ${perf.lite ? 'économe' : 'complet'}`;
+    perf.n = 0; perf.sum = 0; perf.worst = 0;
+  }
+
+  function togglePerfHud() {
+    if (perf.hud) { perf.hud.remove(); perf.hud = null; return; }
+    const h = document.createElement('div');
+    h.className = 'perf-hud';
+    h.textContent = '…';
+    document.body.appendChild(h);
+    perf.hud = h;
+  }
+
+  function frame(ts) {
     rafId = 0;
     const now = performance.now();
+    const dt = lastFrame ? now - lastFrame : 16;
+    // écrans 120 Hz : on plafonne à ~60 images/s (même rendu, moitié moins de peinture)
+    if (dt < 13 && lastFrame) {
+      if (state.demo || state.playing) rafId = requestAnimationFrame(frame);
+      return;
+    }
+    lastFrame = now;
+    trackPerf(dt);
     const pos = currentPosition(now);
     view.update(pos + shift());
 
@@ -195,6 +235,7 @@
     els.progress.style.setProperty('--p', duration ? Math.min(1, pos / duration).toFixed(4) : '0');
 
     if (state.demo || state.playing) rafId = requestAnimationFrame(frame);
+    else lastFrame = 0;
   }
 
   function ensureLoop() {
@@ -536,6 +577,7 @@
     else if (e.key === 't' || e.key === 'T') togglePanel();
     else if (e.key === 'c' || e.key === 'C') tapSync();
     else if (e.key === 'f' || e.key === 'F') focus.toggle();
+    else if (e.key === 'p' || e.key === 'P') togglePerfHud();
     else if (e.key === 'Escape' && panel.isOpen()) togglePanel();
     else if (e.key === 'Escape' && state.demo) stopDemo();
   });

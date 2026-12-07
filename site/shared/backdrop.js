@@ -143,7 +143,8 @@
 
   // Le fond évolue lentement : 30 images/s suffisent et laissent la moitié du GPU (et du thread
   // principal) au texte, qui, lui, tourne à la fréquence de l'écran.
-  const STEP = 1 / 32;
+  let STEP = 1 / 32;
+  let quality = 1; // 1 = normal, 0.6 = économe (moins de pixels, 20 images/s)
 
   const instances = new Set();
   let lastPalette = null;
@@ -277,7 +278,7 @@
       const h = this.host.clientHeight;
       if (!w || !h) return;
       // On peint en basse résolution : le décor est doux, le navigateur l'agrandit sans effort.
-      let scale = Math.min(root.devicePixelRatio || 1, 1.5) * 0.45;
+      let scale = Math.min(root.devicePixelRatio || 1, 1.5) * 0.45 * quality;
       const maxPx = 700000;
       if (w * h * scale * scale > maxPx) scale = Math.sqrt(maxPx / (w * h));
       const cw = Math.max(2, Math.round(w * scale));
@@ -325,6 +326,13 @@
   }
 
   const api = {
+    /** Mode économe : fond moins résolu et rafraîchi moins souvent (appelé quand l'écran peine). */
+    setQuality(lite) {
+      quality = lite ? 0.6 : 1;
+      STEP = lite ? 1 / 20 : 1 / 32;
+      for (const inst of instances) inst._resize();
+    },
+
     /** Monte le fond sur un conteneur ; renvoie null (et laisse les taches CSS) si WebGL échoue. */
     mount(host) {
       try {

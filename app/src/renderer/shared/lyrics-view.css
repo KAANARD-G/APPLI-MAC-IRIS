@@ -173,3 +173,5 @@
   .lv-line, .lv-w { rotate: none !important; translate: none !important; }
   .lv { --pop: 0; }
 }
+
+html[data-perf="lite"] .lv-line { filter: none; will-change: transform, opacity; transition: opacity 0.7s var(--ease-out) var(--delay, 0ms), transform 0.95s var(--ease-spring) var(--delay, 0ms); }
