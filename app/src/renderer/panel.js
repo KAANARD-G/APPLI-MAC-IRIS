@@ -24,7 +24,7 @@
   ];
   const BACKDROPS = [['auto', 'Auto'], ['aura', 'Halos'], ['silk', 'Soie']];
   const MAX_CUSTOM = 24;
-  const MARKERS = [['off', 'Aucun'], ['jaune', 'Jaune'], ['accent', 'Couleur du thème']];
+  const MARKERS = [['off', 'Aucun'], ['jaune', 'Jaune'], ['accent', 'Thème']];
   const HEXC = /^#[0-9a-f]{6}$/i;
 
   // Code de partage d'un thème : « iris1: » + JSON (nom, 5 couleurs) en base64. Court, collable partout.
@@ -76,7 +76,8 @@
     const body = h('div', { class: 'pn-body' });
     const closeBtn = h('button', { class: 'icon', type: 'button', 'aria-label': 'Fermer', title: 'Fermer ( Échap )', onclick: () => close() },
       (() => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', 'M6 6l12 12M18 6L6 18'); s.append(p); return s; })());
-    container.append(h('header', { class: 'pn-head' }, h('h2', { id: 'pn-title', text: 'Personnaliser' }), closeBtn), body);
+    const tabs = h('div', { class: 'pn-tabwrap' });
+    container.append(h('header', { class: 'pn-head' }, h('h2', { id: 'pn-title', text: 'Personnaliser' }), closeBtn), tabs, body);
     container.setAttribute('aria-labelledby', 'pn-title');
 
     // ---- Sections ---------------------------------------------------------------
@@ -84,6 +85,34 @@
     function section(title, ...kids) {
       return h('section', { class: 'pn-sec' }, h('h3', { text: title }), ...kids);
     }
+
+    let tab = 'theme';
+    const TABS = [
+      ['theme', 'Thème', 'Ambiance', 'Les couleurs et le fond animé des paroles.'],
+      ['texte', 'Texte', 'Typographie', 'La police, la taille et le surligneur.'],
+      ['synchro', 'Synchro', 'Synchronisation', 'Si les paroles sont en avance ou en retard.'],
+      ['etudiant', 'Étudiant', 'Mode étudiant', 'Un minuteur pour réviser sans être distrait.'],
+    ];
+
+    function tabBar() {
+      const bar = h('div', { class: 'pn-tabs', role: 'tablist', 'aria-label': 'Catégories' });
+      const idx = Math.max(0, TABS.findIndex((t) => t[0] === tab));
+      bar.style.setProperty('--i', String(idx));
+      bar.append(h('i', { class: 'pn-tab-glass', 'aria-hidden': 'true' }));
+      for (const [id, label] of TABS) {
+        bar.append(h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === tab), onclick: () => { tab = id; render(); body.scrollTop = 0; }, text: label }));
+      }
+      bar.addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) return;
+        const i = (TABS.findIndex((t) => t[0] === tab) + d + TABS.length) % TABS.length;
+        tab = TABS[i][0]; render();
+        const b = tabs.querySelectorAll('[role=tab]')[i]; if (b) b.focus();
+      });
+      return bar;
+    }
+
+    function card(...kids) { return h('div', { class: 'pn-card' }, ...kids); }
 
     function themeGrid(s) {
       const IT = root.IrisTheme;
@@ -173,14 +202,15 @@
         ? [h('button', { class: 'pn-btn primary', type: 'button', onclick: () => (f.running ? api.focus.pause() : api.focus.resume()), text: f.running ? 'Pause' : 'Reprendre' }),
            h('button', { class: 'pn-btn', type: 'button', onclick: () => api.focus.stop(), text: 'Arrêter' })]
         : [h('button', { class: 'pn-btn primary', type: 'button', onclick: () => api.focus.start(), text: f.phase === 'done' ? 'Nouvelle séance (F)' : 'Démarrer une séance (F)' })];
-      return section('Étudiant',
-        active || f.phase === 'done' ? status : null,
-        h('div', { class: 'pn-row' }, ...buttons),
-        numStepper('Travail', 'focusWork', s, 1, 120, 5, 'min'),
-        numStepper('Pause', 'focusBreak', s, 1, 60, 1, 'min'),
-        numStepper('Séries', 'focusRounds', s, 1, 12, 1, ''),
-        toggle('Paroles discrètes pendant le travail', 'focusDim', s),
-        toggle('Activer le mode Concentration', 'focusDnd', s),
+      return h('div', { class: 'pn-stack' },
+        section('Séance', card(active || f.phase === 'done' ? status : null, h('div', { class: 'pn-row first' }, ...buttons))),
+        section('Durées', card(
+          numStepper('Travail', 'focusWork', s, 1, 120, 5, 'min'),
+          numStepper('Pause', 'focusBreak', s, 1, 60, 1, 'min'),
+          numStepper('Séries', 'focusRounds', s, 1, 12, 1, ''))),
+        section('Options', card(
+          toggle('Paroles discrètes pendant le travail', 'focusDim', s),
+          toggle('Bloquer les notifications (Concentration)', 'focusDnd', s))),
         s.focusDnd && h('details', { class: 'pn-details', open: true },
           h('summary', { text: 'Comment bloquer les notifications' }),
           h('p', { class: 'pn-help' }, 'macOS ne laisse pas une app activer Concentration seule. Crée une fois deux Raccourcis dans l’app ',
@@ -210,40 +240,55 @@
     }
 
     function render() {
-      if (editing) { renderEditor(); return; }
+      if (editing) { tabs.hidden = true; renderEditor(); return; }
+      tabs.hidden = false;
+      tabs.replaceChildren(tabBar());
       const s = api.get();
-      body.replaceChildren(
-        section('Thème', themeGrid(s), themeActions(s), shareBox(s)),
-        studySection(s),
-        section('Fond',
-          h('div', { class: 'pn-seg', role: 'group', 'aria-label': 'Fond animé' },
-            BACKDROPS.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(s.backdrop === id), onclick: () => api.set({ backdrop: id }), text: name })))),
-        section('Texte',
-          h('label', { class: 'pn-field' }, h('div', { class: 'pn-lab' }, h('span', { text: 'Police' })),
-            (() => {
-              const sel = h('select', { class: 'pn-select' }, FONTS.map(([id, name]) => h('option', { value: id, selected: s.font === id, text: name })));
-              sel.addEventListener('change', () => api.set({ font: sel.value }));
-              return sel;
-            })()),
-          h('label', { class: 'pn-field' }, h('div', { class: 'pn-lab' }, h('span', { text: 'Taille' }), h('small', { text: `${Math.round(s.textScale * 100)} %` })),
-            (() => {
-              const r = h('input', { class: 'pn-range', type: 'range', min: '70', max: '140', step: '5', value: String(Math.round(s.textScale * 100)) });
-              r.addEventListener('input', () => { r.previousSibling.lastChild.textContent = `${r.value} %`; });
-              r.addEventListener('change', () => api.set({ textScale: Number(r.value) / 100 }));
-              return r;
-            })())),
-        section('Surligneur',
-          h('div', { class: 'pn-seg', role: 'group', 'aria-label': 'Surligneur derrière le mot chanté' },
-            MARKERS.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(s.marker === id), onclick: () => api.set({ marker: id }), text: name })))),
-        section('Synchronisation',
-          stepper('Décalage global', 'paroles en retard : mets +, en avance : mets −', () => api.get().offsetMs, (ms) => api.set({ offsetMs: ms }), 50, -2000, 2000),
-          api.hasTrack() && stepper('Ce morceau', 'réglage mémorisé pour ce titre', () => api.trackOffset(), (ms) => api.setTrackOffset(ms), 50, -5000, 5000,
-            h('button', { class: 'pn-btn small', type: 'button', onclick: () => { api.setTrackOffset(0); render(); }, text: 'Remettre à 0' })),
-          api.hasTrack() && h('div', { class: 'pn-row' },
-            h('button', { class: 'pn-btn', type: 'button', title: 'Appuie (ou touche C) au moment où tu entends une ligne commencer', onclick: () => api.tapSync(), text: 'Caler en un geste (C)' }),
-            api.canCycle() && h('button', { class: 'pn-btn', type: 'button', title: 'Essaie une autre version des paroles si celle-ci est décalée',
-              onclick: () => api.cycleLyrics(), text: (() => { const v = api.lyricsVersion(); return v && v.versions > 1 ? `Autre version des paroles (${v.version}/${v.versions})` : 'Autre version des paroles'; })() }))),
-        h('p', { class: 'pn-foot', text: 'Raccourcis : T panneau · M style · C caler · [ et ] décalage.' }));
+      const info = TABS.find((t) => t[0] === tab);
+      const intro = h('div', { class: 'pn-intro' }, h('h3', { text: info[2] }), h('p', { text: info[3] }));
+      let content;
+      if (tab === 'theme') {
+        content = [
+          section('Choisis une ambiance', card(themeGrid(s)), themeActions(s), shareBox(s)),
+          section('Fond animé', card(h('div', { class: 'pn-seg', role: 'group', 'aria-label': 'Fond animé' },
+            BACKDROPS.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(s.backdrop === id), onclick: () => api.set({ backdrop: id }), text: name })))))];
+      } else if (tab === 'texte') {
+        content = [
+          section('Police et taille', card(
+            h('label', { class: 'pn-field' }, h('div', { class: 'pn-lab' }, h('span', { text: 'Police' })),
+              (() => {
+                const sel = h('select', { class: 'pn-select' }, FONTS.map(([id, name]) => h('option', { value: id, selected: s.font === id, text: name })));
+                sel.addEventListener('change', () => api.set({ font: sel.value }));
+                return sel;
+              })()),
+            h('label', { class: 'pn-field' }, h('div', { class: 'pn-lab' }, h('span', { text: 'Taille' }), h('small', { text: `${Math.round(s.textScale * 100)} %` })),
+              (() => {
+                const r = h('input', { class: 'pn-range', type: 'range', min: '70', max: '140', step: '5', value: String(Math.round(s.textScale * 100)) });
+                r.addEventListener('input', () => { r.previousSibling.lastChild.textContent = `${r.value} %`; });
+                r.addEventListener('change', () => api.set({ textScale: Number(r.value) / 100 }));
+                return r;
+              })()))),
+          section('Surligneur', card(
+            h('p', { class: 'pn-note first', text: 'Une bande de couleur qui suit le mot chanté.' }),
+            h('div', { class: 'pn-seg', role: 'group', 'aria-label': 'Surligneur derrière le mot chanté' },
+              MARKERS.map(([id, name]) => h('button', { type: 'button', 'aria-pressed': String(s.marker === id), onclick: () => api.set({ marker: id }), text: name })))))];
+      } else if (tab === 'synchro') {
+        content = [
+          section('Décalage', card(
+            stepper('Tous les morceaux', 'en retard : +  ·  en avance : −', () => api.get().offsetMs, (ms) => api.set({ offsetMs: ms }), 50, -2000, 2000),
+            api.hasTrack() && stepper('Ce morceau', 'mémorisé pour ce titre', () => api.trackOffset(), (ms) => api.setTrackOffset(ms), 50, -5000, 5000,
+              h('button', { class: 'pn-btn small', type: 'button', onclick: () => { api.setTrackOffset(0); render(); }, text: 'Remettre à 0' })))),
+          api.hasTrack() && section('Caler automatiquement', card(
+            h('p', { class: 'pn-note first', text: 'Appuie quand tu entends une ligne commencer : Iris règle le décalage tout seul.' }),
+            h('div', { class: 'pn-row first' },
+              h('button', { class: 'pn-btn primary', type: 'button', onclick: () => api.tapSync(), text: 'Caler en un geste (C)' }),
+              api.canCycle() && h('button', { class: 'pn-btn', type: 'button', title: 'Essaie une autre version des paroles si celle-ci est décalée',
+                onclick: () => api.cycleLyrics(), text: (() => { const v = api.lyricsVersion(); return v && v.versions > 1 ? `Autre version (${v.version}/${v.versions})` : 'Autre version des paroles'; })() }))))];
+      } else {
+        content = [studySection(s)];
+      }
+      body.replaceChildren(intro, ...content.filter(Boolean),
+        h('p', { class: 'pn-foot', text: 'Raccourcis : T panneau · M style · C caler · F minuteur · [ et ] décalage · P fps' }));
     }
 
     // ---- Éditeur de thème ----------------------------------------------------------
