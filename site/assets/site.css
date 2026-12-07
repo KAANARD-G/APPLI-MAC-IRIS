@@ -266,3 +266,39 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .dt[aria-pressed="true"] { border-color: var(--frost); }
 .dt:focus-visible { outline: 2px solid var(--steel); outline-offset: 3px; }
 .demo-hint { margin: 12px 0 0; text-align: center; font-size: 14px; color: var(--text-dim); }
+
+
+/* ---- Personnalisation / mode étudiant ---------------------------------------------------- */
+.perso { display: grid; gap: clamp(32px, 6vw, 72px); align-items: center; grid-template-columns: 1fr; }
+@media (min-width: 900px) { .perso { grid-template-columns: 1.05fr 1fr; } .perso.rev { grid-template-columns: 1fr 1.05fr; } }
+.perso h2 { font-size: clamp(1.9rem, 1.2rem + 2.6vw, 3.1rem); font-weight: 760; letter-spacing: -0.03em; text-wrap: balance; }
+.ticks { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.ticks li { position: relative; padding-left: 28px; color: var(--text-dim); }
+.ticks li::before { content: ""; position: absolute; left: 4px; top: 0.6em; width: 10px; height: 10px; border-radius: 50%; background: linear-gradient(110deg, var(--frost), var(--peri)); }
+.ticks strong { color: var(--text); }
+
+/* maquette en verre liquide */
+.glass {
+  margin: 0; padding: 22px 20px 24px; border-radius: 30px; max-width: 420px; justify-self: center; width: 100%;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.04) 40%, rgba(255, 255, 255, 0.1)), rgba(68, 61, 115, 0.45);
+  -webkit-backdrop-filter: blur(30px) saturate(1.8); backdrop-filter: blur(30px) saturate(1.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 0 30px rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.14), 0 30px 70px rgba(5, 4, 20, 0.5);
+}
+.glass-head { display: flex; justify-content: space-between; align-items: center; font: 750 20px var(--font-display); margin-bottom: 14px; }
+.glass-head span { font-size: 14px; color: var(--text-dim); }
+.glass-tabs { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); font: 650 12.500px var(--font-ui); text-align: center; color: var(--text-dim); }
+.glass-tabs span { position: relative; padding: 7px 0; }
+.glass-tabs .on { color: var(--text); border-radius: 99px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.14)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
+.glass-tabs i { display: none; }
+.glass h3 { margin: 20px 0 2px; font-size: 1.5rem; letter-spacing: -0.02em; }
+.glass p { margin: 0 0 14px; font-size: 14px; color: var(--text-dim); }
+.glass-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px; border-radius: 20px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.glass-grid i { height: 52px; border-radius: 10px; background: var(--g); }
+.glass-grid i:first-child { outline: 2px solid var(--frost); outline-offset: 2px; }
+
+.timer { text-align: center; padding-block: 34px; }
+.t-phase { margin: 0 0 4px; font: 600 14px var(--font-ui); color: var(--text-dim); }
+.timer .t-time { margin: 0; font: 800 clamp(3.4rem, 10vw, 5rem)/1 var(--font-display); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
+.t-bar { margin: 18px auto 14px; width: 72%; height: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.t-bar i { display: block; height: 100%; width: 38%; border-radius: 4px; background: linear-gradient(90deg, var(--steel), var(--frost)); }
+.t-note { margin: 0; font-size: 13px; }
