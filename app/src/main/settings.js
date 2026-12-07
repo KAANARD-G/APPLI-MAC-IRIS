@@ -27,6 +27,9 @@ const DEFAULTS = {
   focusRounds: 4,
   focusDim: true, // paroles discrètes pendant le travail
   focusDnd: false, // active le mode Concentration (via un Raccourci) pendant le travail
+  learn: true, // apprend de tes corrections « Caler » pour avancer / retarder tous les morceaux
+  learnedMs: 0,
+  shortcut: true, // raccourci global ⌥⌘I pour afficher / masquer Iris
   trackOffsets: {}, // réglage fin mémorisé par morceau : { clé du morceau: ms }
 };
 
@@ -49,6 +52,9 @@ const NORMALIZERS = {
   focusRounds: (v) => (Number.isInteger(v) && v >= 1 && v <= 12 ? v : NONE),
   focusDim: (v) => (typeof v === 'boolean' ? v : NONE),
   focusDnd: (v) => (typeof v === 'boolean' ? v : NONE),
+  learn: (v) => (typeof v === 'boolean' ? v : NONE),
+  shortcut: (v) => (typeof v === 'boolean' ? v : NONE),
+  learnedMs: (v) => (isNum(v, -1500, 1500) ? Math.round(v) : NONE),
   textScale: (v) => (isNum(v, 0.7, 1.4) ? Math.round(v * 100) / 100 : NONE),
   themeId: (v) => (typeof v === 'string' && THEME_ID.test(v) ? v : NONE),
   customThemes(v) {

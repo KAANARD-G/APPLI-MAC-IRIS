@@ -52,3 +52,13 @@ test('thèmes perso, police, taille et réglages par morceau sont validés', () 
   assert.equal(sanitize(JSON.parse('{"trackOffsets":{"__proto__":{"x":1},"k":50}}')).trackOffsets.k, 50);
   assert.equal(({}).x, undefined);
 });
+
+test('nouveaux réglages : apprentissage, raccourci global', () => {
+  const { sanitize } = require('../src/main/settings.js');
+  const ok = sanitize({ learn: false, shortcut: false, learnedMs: 320 });
+  assert.equal(ok.learn, false);
+  assert.equal(ok.shortcut, false);
+  assert.equal(ok.learnedMs, 320);
+  const bad = sanitize({ learn: 'oui', shortcut: 1, learnedMs: 99999 });
+  assert.ok(!('learn' in bad) && !('shortcut' in bad) && !('learnedMs' in bad));
+});

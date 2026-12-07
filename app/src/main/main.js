@@ -3,7 +3,7 @@
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { spawn, execFile, execFileSync } = require('node:child_process');
-const { app, BrowserWindow, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, session, shell } = require('electron');
+const { app, BrowserWindow, globalShortcut, Menu, Notification, Tray, clipboard, dialog, ipcMain, nativeImage, net, session, shell } = require('electron');
 
 const { NowPlayingPoller } = require('./nowplaying');
 const { createLyricsClient } = require('./lyrics');
@@ -332,7 +332,9 @@ function registerIpc() {
     if (!isTrusted(event)) return null;
     if (partial && typeof partial === 'object' && typeof partial.alwaysOnTop === 'boolean') setPin(partial.alwaysOnTop);
     if (partial && typeof partial === 'object' && ['mots', 'lignes'].includes(partial.style)) setStyle(partial.style);
-    return settings.update(partial);
+    const result = settings.update(partial);
+    if (partial && typeof partial === 'object' && 'shortcut' in partial) syncShortcut();
+    return result;
   });
 
   ipcMain.on('iris:retryLyrics', (event) => {
@@ -359,6 +361,27 @@ function registerIpc() {
   // Copie d'un code de thème dans le presse-papiers (la page n'y a pas accès directement)
   ipcMain.on('iris:copyText', (event, text) => {
     if (isTrusted(event) && typeof text === 'string' && text.length <= 600) clipboard.writeText(text);
+  });
+
+  // ---- Capture d'écran de la fenêtre + plein écran « concert » ----
+  ipcMain.handle('iris:capture', async (event) => {
+    if (!isTrusted(event) || !win) return null;
+    try {
+      const img = await win.webContents.capturePage();
+      if (img.isEmpty()) return null;
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const name = `Iris ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}.${pad(d.getMinutes())}.${pad(d.getSeconds())}.png`;
+      const dir = app.getPath('pictures');
+      require('node:fs').writeFileSync(path.join(dir, name), img.toPNG());
+      clipboard.writeImage(img);
+      return name;
+    } catch {
+      return null;
+    }
+  });
+  ipcMain.on('iris:fullscreen', (event, on) => {
+    if (isTrusted(event) && win && typeof on === 'boolean') win.setFullScreen(on);
   });
 
   // ---- Mode étudiant ----
@@ -411,6 +434,18 @@ app.on('second-instance', () => {
   win.focus();
 });
 
+// Raccourci global ⌥⌘I : afficher / masquer Iris depuis n'importe quelle app.
+function syncShortcut() {
+  globalShortcut.unregisterAll();
+  if (!settings || !settings.get().shortcut) return;
+  try {
+    globalShortcut.register('CommandOrControl+Alt+I', () => {
+      if (win && win.isVisible() && win.isFocused()) win.hide();
+      else if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow();
+    });
+  } catch { /* raccourci déjà pris : sans conséquence */ }
+}
+
 app.whenReady().then(() => {
   app.setAboutPanelOptions({
     applicationName: 'Iris',
@@ -423,6 +458,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler(() => false);
 
   settings = createSettings(app.getPath('userData'));
+  syncShortcut();
   lyricsClient = createLyricsClient({
     fetch: (url, init) => net.fetch(url, init),
     userAgent: `Iris/${app.getVersion()}`,
@@ -460,6 +496,8 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+app.on('will-quit', () => globalShortcut.unregisterAll());
 
 app.on('before-quit', () => {
   // On ne laisse pas le mode Concentration allumé après avoir quitté Iris.

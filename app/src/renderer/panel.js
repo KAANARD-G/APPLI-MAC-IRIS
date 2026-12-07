@@ -92,6 +92,7 @@
       ['texte', 'Texte', 'Typographie', 'La police, la taille et le surligneur.'],
       ['synchro', 'Synchro', 'Synchronisation', 'Si les paroles sont en avance ou en retard.'],
       ['etudiant', 'Étudiant', 'Mode étudiant', 'Un minuteur pour réviser sans être distrait.'],
+      ['outils', 'Outils', 'Outils', 'Concert, capture et raccourcis.'],
     ];
 
     function tabBar() {
@@ -284,11 +285,22 @@
               h('button', { class: 'pn-btn primary', type: 'button', onclick: () => api.tapSync(), text: 'Caler en un geste (C)' }),
               api.canCycle() && h('button', { class: 'pn-btn', type: 'button', title: 'Essaie une autre version des paroles si celle-ci est décalée',
                 onclick: () => api.cycleLyrics(), text: (() => { const v = api.lyricsVersion(); return v && v.versions > 1 ? `Autre version (${v.version}/${v.versions})` : 'Autre version des paroles'; })() }))))];
+      } else if (tab === 'outils') {
+        content = [
+          section('Mode concert', card(
+            h('p', { class: 'pn-note first', text: 'Plein écran, interface masquée et texte plus grand : parfait en soirée ou sur un second écran.' }),
+            h('div', { class: 'pn-row first' }, h('button', { class: 'pn-btn primary', type: 'button', onclick: () => api.concert(), text: 'Lancer le mode concert (Z)' })))),
+          section('Capture', card(
+            h('p', { class: 'pn-note first', text: 'Enregistre l’écran des paroles en image (dossier Images) et la copie, prête à coller.' }),
+            h('div', { class: 'pn-row first' }, h('button', { class: 'pn-btn', type: 'button', onclick: () => api.capture(), text: 'Prendre une capture (S)' })))),
+          section('Réglages', card(
+            toggle('Raccourci global ⌥⌘I', 'shortcut', s, 'Affiche ou masque Iris depuis n’importe quelle app'),
+            toggle('Apprendre de mes corrections', 'learn', s, 'Chaque « Caler » (C) affine le réglage de base')))];
       } else {
         content = [studySection(s)];
       }
       body.replaceChildren(intro, ...content.filter(Boolean),
-        h('p', { class: 'pn-foot', text: 'Raccourcis : T panneau · M style · C caler · F minuteur · [ et ] décalage · P fps' }));
+        h('p', { class: 'pn-foot', text: 'Raccourcis : T panneau · M style · C caler · F minuteur · Z concert · S capture · [ et ] décalage' }));
     }
 
     // ---- Éditeur de thème ----------------------------------------------------------

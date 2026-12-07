@@ -12,6 +12,8 @@ contextBridge.exposeInMainWorld('iris', {
   focusMode: (on) => ipcRenderer.invoke('iris:focusMode', !!on),
   openShortcuts: () => ipcRenderer.send('iris:openShortcuts'),
   cycleLyrics: () => ipcRenderer.send('iris:cycleLyrics'),
+  capture: () => ipcRenderer.invoke('iris:capture'),
+  fullscreen: (on) => ipcRenderer.send('iris:fullscreen', !!on),
   copyText: (text) => ipcRenderer.send('iris:copyText', String(text).slice(0, 600)),
   openAutomationSettings: () => ipcRenderer.send('iris:openAutomationSettings'),
   installUpdate: () => ipcRenderer.send('iris:installUpdate'),

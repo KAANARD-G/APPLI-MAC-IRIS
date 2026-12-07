@@ -61,7 +61,8 @@
 
   // Décalage appliqué aux paroles : latence audio globale + réglage fin de ce morceau + petite avance.
   const trackOffset = () => (state.track && state.settings.trackOffsets[state.track.key]) || 0;
-  const shift = () => (state.settings.offsetMs + trackOffset()) / 1000 + (state.demo ? 0 : LEAD[viewStyle] || 0.25);
+  const learned = () => (state.settings.learn && !state.demo ? state.settings.learnedMs || 0 : 0);
+  const shift = () => (state.settings.offsetMs + learned() + trackOffset()) / 1000 + (state.demo ? 0 : LEAD[viewStyle] || 0.25);
 
   let toastTimer = 0;
   function toast(text) {
@@ -351,7 +352,7 @@
     if ('alwaysOnTop' in s) state.pin = !!s.alwaysOnTop;
 
     const root = document.documentElement.style;
-    root.setProperty('--text-scale', String(state.settings.textScale));
+    root.setProperty('--text-scale', String(state.settings.textScale * (document.body.dataset.concert ? 1.12 : 1)));
     if (FONT_STACKS[state.settings.font]) root.setProperty('--font-lyrics', FONT_STACKS[state.settings.font]);
     else root.removeProperty('--font-lyrics');
 
@@ -537,9 +538,14 @@
       toast('Appuie juste au moment où une ligne commence dans la musique');
       return;
     }
-    const ms = Math.max(-5000, Math.min(5000, Math.round(best.d * 1000 - state.settings.offsetMs)));
+    const ms = Math.max(-5000, Math.min(5000, Math.round(best.d * 1000 - state.settings.offsetMs - learned())));
     setTrackOffset(ms);
-    toast(`Calé : ${fmtSeconds(ms)} pour ce morceau`);
+    // Apprentissage : chaque calage rapproche un peu le réglage de base de tes corrections habituelles.
+    if (state.settings.learn) {
+      const next = Math.max(-1500, Math.min(1500, Math.round(learned() + ms * 0.25)));
+      updateSettings({ learnedMs: next });
+      toast(`Calé : ${fmtSeconds(ms)} · Iris apprend (base ${fmtSeconds(next)})`);
+    } else toast(`Calé : ${fmtSeconds(ms)} pour ce morceau`);
   }
 
   const panel = IrisPanel.create(els.panel, {
@@ -551,12 +557,34 @@
     coverColor: () => (state.cover ? state.cover.color : null),
     copyText: (t) => window.iris.copyText(t),
     toast,
+    capture,
+    concert: () => toggleConcert(),
     get: () => state.settings,
     set: updateSettings,
     hasTrack: () => !!state.track && !state.demo,
     trackOffset,
     setTrackOffset,
   });
+  // Capture : on masque l'interface une fraction de seconde, puis la fenêtre est enregistrée dans Images et copiée.
+  async function capture() {
+    if (panel.isOpen()) togglePanel();
+    document.body.classList.add('capturing');
+    await new Promise((r) => setTimeout(r, 250));
+    const name = await window.iris.capture();
+    document.body.classList.remove('capturing');
+    toast(name ? 'Capture enregistrée dans Images et copiée' : 'Capture impossible');
+  }
+
+  // Mode concert : plein écran, interface masquée, texte plus grand ; Échap pour quitter.
+  function toggleConcert(force) {
+    const on = typeof force === 'boolean' ? force : document.body.dataset.concert !== 'on';
+    if (on && panel.isOpen()) togglePanel();
+    if (on) document.body.dataset.concert = 'on'; else delete document.body.dataset.concert;
+    document.documentElement.style.setProperty('--text-scale', String(state.settings.textScale * (on ? 1.12 : 1)));
+    window.iris.fullscreen(on);
+    if (on) toast('Mode concert : Échap pour quitter');
+  }
+
   const togglePanel = () => {
     panel.toggle(els.themeBtn);
     els.themeBtn.setAttribute('aria-expanded', String(panel.isOpen()));
@@ -578,6 +606,9 @@
     else if (e.key === 'c' || e.key === 'C') tapSync();
     else if (e.key === 'f' || e.key === 'F') focus.toggle();
     else if (e.key === 'p' || e.key === 'P') togglePerfHud();
+    else if (e.key === 'z' || e.key === 'Z') toggleConcert();
+    else if (e.key === 's' || e.key === 'S') capture();
+    else if (e.key === 'Escape' && document.body.dataset.concert) toggleConcert(false);
     else if (e.key === 'Escape' && panel.isOpen()) togglePanel();
     else if (e.key === 'Escape' && state.demo) stopDemo();
   });

@@ -286,7 +286,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 }
 .glass-head { display: flex; justify-content: space-between; align-items: center; font: 750 20px var(--font-display); margin-bottom: 14px; }
 .glass-head span { font-size: 14px; color: var(--text-dim); }
-.glass-tabs { position: relative; display: grid; grid-template-columns: repeat(4, 1fr); padding: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); font: 650 12.500px var(--font-ui); text-align: center; color: var(--text-dim); }
+.glass-tabs { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); padding: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); font: 650 11.5px var(--font-ui); text-align: center; color: var(--text-dim); }
 .glass-tabs span { position: relative; padding: 7px 0; }
 .glass-tabs .on { color: var(--text); border-radius: 99px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.14)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); }
 .glass-tabs i { display: none; }
@@ -302,3 +302,10 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 0.9em;
 .t-bar { margin: 18px auto 14px; width: 72%; height: 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
 .t-bar i { display: block; height: 100%; width: 38%; border-radius: 4px; background: linear-gradient(90deg, var(--steel), var(--frost)); }
 .t-note { margin: 0; font-size: 13px; }
+
+.shots { display: grid; gap: 18px; grid-template-columns: repeat(2, 1fr); }
+.shot { margin: 0; border-radius: 22px; overflow: hidden; background: var(--ink-1); box-shadow: 0 0 0 1px var(--ink-line), 0 24px 60px rgba(0, 0, 0, 0.4); }
+.shot.wide { grid-column: 1 / -1; }
+.shot img { width: 100%; height: auto; }
+.shot figcaption { padding: 12px 18px 14px; font: 600 14px var(--font-ui); color: var(--text-dim); }
+@media (max-width: 700px) { .shots { grid-template-columns: 1fr; } }
